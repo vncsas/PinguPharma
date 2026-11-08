@@ -42,6 +42,53 @@ export async function registerPushToken(): Promise<string | null> {
   return token;
 }
 
+export async function scheduleReservationReminder(
+  reservationId: string,
+  code: string,
+  productName: string,
+  expiresAt: string,
+): Promise<string | null> {
+  try {
+    const perm = await Notifications.getPermissionsAsync();
+    let status = perm.status;
+    if (status !== "granted") {
+      const req = await Notifications.requestPermissionsAsync();
+      status = req.status;
+    }
+    if (status !== "granted") return null;
+
+    const expiresMs = new Date(expiresAt).getTime();
+    const twoHoursBefore = expiresMs - 2 * 60 * 60 * 1000;
+    const now = Date.now();
+    if (twoHoursBefore <= now) return null;
+
+    const trigger: Notifications.DateTriggerInput = {
+      type: Notifications.SchedulableTriggerInputTypes.DATE,
+      date: new Date(twoHoursBefore),
+    };
+
+    const scheduledId = await Notifications.scheduleNotificationAsync({
+      content: {
+        title: "Retirada próxima",
+        body: `Sua reserva ${code} de ${productName} expira em 2h. Não esqueça!`,
+        data: { reservationId },
+      },
+      trigger,
+    });
+    return scheduledId;
+  } catch {
+    return null;
+  }
+}
+
+export async function cancelReminder(scheduledId: string): Promise<void> {
+  try {
+    await Notifications.cancelScheduledNotificationAsync(scheduledId);
+  } catch {
+    // best-effort
+  }
+}
+
 export async function unsubscribePushToken(): Promise<void> {
   const token = await auth.getPushToken();
   if (!token) return;

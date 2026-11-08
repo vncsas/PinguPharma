@@ -13,6 +13,7 @@ import { Badge, Card, EmptyState, Icon, Input } from "@/components/ui";
 import type { IconName } from "@/components/ui";
 import { colors, radius, spacing, typography } from "@/components/theme";
 import { portalApi } from "@/features/portal/api";
+import { prefs } from "@/lib/auth";
 
 function useDebounced<T>(value: T, delay = 350) {
   const [v, setV] = useState(value);
@@ -33,7 +34,24 @@ const QUICK_LINKS: { icon: IconName; label: string; sub: string; to: string }[] 
 
 export default function Home() {
   const [q, setQ] = useState("");
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const debounced = useDebounced(q);
+
+  useEffect(() => {
+    prefs.get().then((p) => setRecentSearches(p.recentSearches ?? []));
+  }, []);
+
+  useEffect(() => {
+    const term = debounced.trim();
+    if (term.length < 2) return;
+    const handle = setTimeout(async () => {
+      const current = (await prefs.get()).recentSearches ?? [];
+      const next = [term, ...current.filter((s) => s.toLowerCase() !== term.toLowerCase())].slice(0, 5);
+      await prefs.set({ recentSearches: next });
+      setRecentSearches(next);
+    }, 1200);
+    return () => clearTimeout(handle);
+  }, [debounced]);
 
   const me = useQuery({ queryKey: ["me"], queryFn: () => portalApi.me(), retry: 0 });
   const myReservations = useQuery({
@@ -125,6 +143,24 @@ export default function Home() {
               <QuickLinkRow key={l.label} link={l} divider={i < QUICK_LINKS.length - 1} />
             ))}
           </View>
+
+          {recentSearches.length > 0 && (
+            <>
+              <SectionHeader title="Suas buscas recentes" subtitle="Toque para repetir" />
+              <View style={styles.chipRow}>
+                {recentSearches.map((s) => (
+                  <Pressable
+                    key={s}
+                    onPress={() => setQ(s)}
+                    style={({ pressed }) => [styles.chipRecent, pressed && { opacity: 0.7 }]}
+                  >
+                    <Icon name="search" size={12} color={colors.brand} />
+                    <Text style={styles.chipRecentText}>{s}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </>
+          )}
 
           <SectionHeader title="Buscas comuns" subtitle="Toque para preencher a busca" />
           <View style={styles.chipRow}>
@@ -317,6 +353,18 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   chipText: { fontSize: 13, fontWeight: "500", color: colors.textSoft },
+  chipRecent: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: radius.pill,
+    backgroundColor: colors.brandSoft,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.brandLight,
+  },
+  chipRecentText: { fontSize: 13, fontWeight: "600", color: colors.brandDark },
 
   loader: { paddingVertical: spacing.xl, alignItems: "center" },
 

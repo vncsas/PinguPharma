@@ -18,9 +18,10 @@ import { Screen } from "@/components/Screen";
 import { Badge, Button, Icon } from "@/components/ui";
 import { colors, radius, shadow, spacing, typography } from "@/components/theme";
 import { portalApi } from "@/features/portal/api";
+import { prefs } from "@/lib/auth";
 
 const FALLBACK_COORDS = { lat: -23.5505, lon: -46.6333 };
-const RADIUS_OPTIONS = [10, 50, 200, 500] as const;
+const RADIUS_OPTIONS = [10, 50, 200, 500, 1000] as const;
 type RadiusOption = (typeof RADIUS_OPTIONS)[number];
 
 export default function NearbyUBS() {
@@ -30,7 +31,8 @@ export default function NearbyUBS() {
   const [permError, setPermError] = useState<string | null>(null);
   const [canAskAgain, setCanAskAgain] = useState(true);
   const [loadingLoc, setLoadingLoc] = useState(true);
-  const [radiusKm, setRadiusKm] = useState<RadiusOption>(50);
+  const [radiusKm, setRadiusKm] = useState<RadiusOption>(200);
+  const [autoExpanded, setAutoExpanded] = useState(false);
   const [onlyInStock, setOnlyInStock] = useState(!!productId);
   const mapRef = useRef<MapView | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -88,7 +90,25 @@ export default function NearbyUBS() {
 
   useEffect(() => {
     requestLocation();
+    prefs.get().then((p) => {
+      if (p.defaultRadiusKm) setRadiusKm(p.defaultRadiusKm);
+    });
   }, []);
+
+  function changeRadius(r: RadiusOption) {
+    setRadiusKm(r);
+    prefs.set({ defaultRadiusKm: r }).catch(() => null);
+  }
+
+  function centerOnSP() {
+    setCoords(FALLBACK_COORDS);
+    setUsingFallback(true);
+    setPermError(null);
+    mapRef.current?.animateToRegion(
+      { latitude: FALLBACK_COORDS.lat, longitude: FALLBACK_COORDS.lon, latitudeDelta: 0.5, longitudeDelta: 0.5 },
+      600,
+    );
+  }
 
   const nearby = useQuery({
     queryKey: ["nearbyUBS", coords?.lat, coords?.lon, productId, radiusKm, onlyInStock],
@@ -104,6 +124,20 @@ export default function NearbyUBS() {
   });
 
   const items = nearby.data ?? [];
+
+  useEffect(() => {
+    if (nearby.isSuccess && items.length === 0 && !autoExpanded) {
+      const idx = RADIUS_OPTIONS.indexOf(radiusKm);
+      const next = RADIUS_OPTIONS[idx + 1];
+      if (next) {
+        setRadiusKm(next);
+        setAutoExpanded(true);
+      }
+    }
+    if (items.length > 0 && autoExpanded) {
+      setAutoExpanded(false);
+    }
+  }, [nearby.isSuccess, items.length, radiusKm, autoExpanded]);
 
   const region = useMemo(() => {
     if (!coords) return undefined;
@@ -156,7 +190,7 @@ export default function NearbyUBS() {
           {RADIUS_OPTIONS.map((r) => (
             <Pressable
               key={r}
-              onPress={() => setRadiusKm(r)}
+              onPress={() => changeRadius(r)}
               style={({ pressed }) => [
                 styles.radiusChip,
                 radiusKm === r && styles.radiusChipActive,
@@ -258,14 +292,14 @@ export default function NearbyUBS() {
                   : "Aumente o raio ou tente outra região."}
               </Text>
               <View style={styles.emptyActions}>
-                {radiusKm < 500 && (
+                {radiusKm < 1000 && (
                   <Button
                     title={`Aumentar p/ ${
-                      RADIUS_OPTIONS[RADIUS_OPTIONS.indexOf(radiusKm) + 1] ?? 500
+                      RADIUS_OPTIONS[RADIUS_OPTIONS.indexOf(radiusKm) + 1] ?? 1000
                     } km`}
                     onPress={() =>
                       setRadiusKm(
-                        RADIUS_OPTIONS[RADIUS_OPTIONS.indexOf(radiusKm) + 1] ?? 500,
+                        RADIUS_OPTIONS[RADIUS_OPTIONS.indexOf(radiusKm) + 1] ?? 1000,
                       )
                     }
                     variant="secondary"
@@ -278,6 +312,7 @@ export default function NearbyUBS() {
                     variant="secondary"
                   />
                 )}
+                <Button title="Centralizar em SP" onPress={centerOnSP} variant="secondary" />
               </View>
             </View>
           </View>

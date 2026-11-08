@@ -1,4 +1,7 @@
-import { ActivityIndicator, Alert, Linking, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Alert, Linking, Modal, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import * as Clipboard from "expo-clipboard";
+import * as Brightness from "expo-brightness";
 import { useLocalSearchParams } from "expo-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import QRCode from "react-native-qrcode-svg";
@@ -94,9 +97,28 @@ function fmtWhen(iso: string | null): string {
   return new Date(iso).toLocaleString("pt-BR");
 }
 
+function useCountdown(targetIso: string | null): { hours: number; minutes: number; seconds: number; expired: boolean } {
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setTick((v) => v + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
+  if (!targetIso) return { hours: 0, minutes: 0, seconds: 0, expired: true };
+  const diff = new Date(targetIso).getTime() - Date.now();
+  if (diff <= 0) return { hours: 0, minutes: 0, seconds: 0, expired: true };
+  const h = Math.floor(diff / 3_600_000);
+  const m = Math.floor((diff % 3_600_000) / 60_000);
+  const s = Math.floor((diff % 60_000) / 1000);
+  // force re-render via tick
+  void tick;
+  return { hours: h, minutes: m, seconds: s, expired: false };
+}
+
 export default function ReservationDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const qc = useQueryClient();
+  const [qrFullscreen, setQrFullscreen] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const q = useQuery({
     queryKey: ["reservation", id],
@@ -137,6 +159,22 @@ export default function ReservationDetail() {
     );
   }
 
+  async function copyCode(code: string) {
+    await Clipboard.setStringAsync(code);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
+  async function shareCode(code: string, productName: string, ubsName: string) {
+    try {
+      await Share.share({
+        message: `Minha reserva ${productName} na ${ubsName}. Código: ${code}`,
+      });
+    } catch {
+      // user canceled
+    }
+  }
+
   if (q.isLoading) {
     return (
       <Screen>
@@ -159,6 +197,15 @@ export default function ReservationDetail() {
   const s = statusMap[r.status];
   const canCancel = r.status === "PENDING";
   const timeline = buildTimeline(r);
+  const countdown = useCountdown(canCancel ? r.expiresAt : null);
+  const justCreated = Date.now() - new Date(r.createdAt).getTime() < 10_000;
+  const [showBanner, setShowBanner] = useState(justCreated);
+
+  useEffect(() => {
+    if (!showBanner) return;
+    const t = setTimeout(() => setShowBanner(false), 4000);
+    return () => clearTimeout(t);
+  }, [showBanner]);
 
   return (
     <Screen padded={false}>
@@ -168,14 +215,61 @@ export default function ReservationDetail() {
           <RefreshControl refreshing={q.isRefetching} onRefresh={() => q.refetch()} tintColor={colors.brand} />
         }
       >
+        {showBanner && (
+          <View style={styles.successBanner}>
+            <View style={styles.successIcon}>
+              <Icon name="check" size={24} color="#fff" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.successTitle}>Reserva confirmada!</Text>
+              <Text style={styles.successSub}>Apresente o QR code na UBS para retirar.</Text>
+            </View>
+          </View>
+        )}
+
         <Card style={styles.qrCard}>
           <Badge tone={s.tone} label={s.label} />
-          <View style={styles.qrFrame}>
+          {canCancel && !countdown.expired && (
+            <View style={styles.countdownBox}>
+              <Text style={styles.countdownLabel}>Expira em</Text>
+              <Text style={styles.countdownValue}>
+                {String(countdown.hours).padStart(2, "0")}:
+                {String(countdown.minutes).padStart(2, "0")}:
+                {String(countdown.seconds).padStart(2, "0")}
+              </Text>
+            </View>
+          )}
+          <Pressable onPress={() => setQrFullscreen(true)} style={styles.qrFrame}>
             <QRCode value={r.code} size={180} backgroundColor="#fff" color={colors.text} />
+          </Pressable>
+          <Pressable onPress={() => copyCode(r.code)} style={styles.codePressable}>
+            <Text style={styles.code}>{r.code}</Text>
+            <Text style={styles.hint}>{copied ? "Copiado!" : "Toque para copiar"}</Text>
+          </Pressable>
+          <View style={styles.qrActions}>
+            <Button
+              title="Ampliar QR"
+              variant="secondary"
+              onPress={() => setQrFullscreen(true)}
+              leading={<Icon name="qr" />}
+            />
+            <Button
+              title="Compartilhar"
+              variant="secondary"
+              onPress={() =>
+                shareCode(r.code, r.product?.name ?? "medicamento", r.ubs?.name ?? "UBS")
+              }
+              leading={<Icon name="arrow-right" />}
+            />
           </View>
-          <Text style={styles.code}>{r.code}</Text>
-          <Text style={styles.hint}>Apresente este código na UBS</Text>
         </Card>
+
+        <QrModal
+          visible={qrFullscreen}
+          code={r.code}
+          onClose={() => setQrFullscreen(false)}
+        />
+
 
         <View style={styles.sectionHead}>
           <Text style={styles.sectionTitle}>Linha do tempo</Text>
@@ -235,6 +329,29 @@ export default function ReservationDetail() {
         </Card>
 
         <View style={styles.actions}>
+          {canCancel && (
+            <Button
+              title="Ativar lembrete 2h antes"
+              variant="secondary"
+              onPress={async () => {
+                const mod = await import("@/lib/push");
+                const sid = await mod.scheduleReservationReminder(
+                  r.id,
+                  r.code,
+                  r.product?.name ?? "medicamento",
+                  r.expiresAt,
+                );
+                Alert.alert(
+                  sid ? "Lembrete criado" : "Não foi possível",
+                  sid
+                    ? "Você receberá uma notificação 2h antes da expiração."
+                    : "Verifique se a reserva ainda expira em mais de 2h e se as notificações estão permitidas.",
+                );
+              }}
+              fullWidth
+              leading={<Icon name="bell" />}
+            />
+          )}
           <Button
             title="Baixar recibo (PDF)"
             variant="secondary"
@@ -259,6 +376,49 @@ export default function ReservationDetail() {
         )}
       </ScrollView>
     </Screen>
+  );
+}
+
+function QrModal({ visible, code, onClose }: { visible: boolean; code: string; onClose: () => void }) {
+  const [prevBrightness, setPrevBrightness] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!visible) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const perm = await Brightness.getPermissionsAsync();
+        if (perm.status !== "granted") {
+          await Brightness.requestPermissionsAsync();
+        }
+        const current = await Brightness.getBrightnessAsync();
+        if (!cancelled) setPrevBrightness(current);
+        await Brightness.setBrightnessAsync(1);
+      } catch {
+        // best-effort
+      }
+    })();
+    return () => {
+      cancelled = true;
+      if (prevBrightness !== null) {
+        Brightness.setBrightnessAsync(prevBrightness).catch(() => null);
+      }
+    };
+  }, [visible]);
+
+  return (
+    <Modal visible={visible} transparent={false} animationType="fade" onRequestClose={onClose}>
+      <View style={styles.modalRoot}>
+        <View style={styles.modalQrWrap}>
+          <QRCode value={code} size={300} backgroundColor="#fff" color="#000" />
+        </View>
+        <Text style={styles.modalCode}>{code}</Text>
+        <Text style={styles.modalHint}>Apresente ao atendente na UBS</Text>
+        <View style={{ marginTop: spacing.xl }}>
+          <Button title="Fechar" onPress={onClose} variant="primary" leading={<Icon name="x" color="#fff" />} />
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -307,6 +467,57 @@ const styles = StyleSheet.create({
   },
   code: { ...typography.h1, color: colors.text, letterSpacing: 3 },
   hint: { ...typography.small, color: colors.textMuted },
+  codePressable: { alignItems: "center", gap: 2 },
+  countdownBox: {
+    alignItems: "center",
+    backgroundColor: colors.warningSoft,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 10,
+    borderRadius: radius.lg,
+    gap: 2,
+  },
+  countdownLabel: { ...typography.tiny, color: colors.textMuted, textTransform: "uppercase" },
+  countdownValue: { fontSize: 22, fontWeight: "800", color: colors.text, letterSpacing: 2 },
+  successBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    backgroundColor: colors.success,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    marginBottom: spacing.md,
+  },
+  successIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "rgba(255,255,255,0.22)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  successTitle: { color: "#fff", fontSize: 16, fontWeight: "700" },
+  successSub: { color: "rgba(255,255,255,0.9)", ...typography.small, marginTop: 2 },
+  qrActions: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm },
+  modalRoot: {
+    flex: 1,
+    backgroundColor: "#000",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: spacing.lg,
+  },
+  modalQrWrap: {
+    padding: spacing.lg,
+    backgroundColor: "#fff",
+    borderRadius: radius.lg,
+  },
+  modalCode: {
+    color: "#fff",
+    fontSize: 32,
+    fontWeight: "800",
+    letterSpacing: 6,
+    marginTop: spacing.xl,
+  },
+  modalHint: { color: "rgba(255,255,255,0.7)", marginTop: 8 },
 
   sectionHead: { marginTop: spacing.lg, marginBottom: spacing.sm },
   sectionTitle: { fontSize: 15, fontWeight: "700", color: colors.text },

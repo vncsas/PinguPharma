@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -7,6 +7,7 @@ import { Badge, Button, Card, EmptyState, Icon } from "@/components/ui";
 import { colors, radius, spacing, typography } from "@/components/theme";
 import { portalApi } from "@/features/portal/api";
 import type { UBSStockItem } from "@/features/portal/types";
+import { prefs } from "@/lib/auth";
 
 function isOpenNow(openingHours: string | null): boolean | null {
   if (!openingHours) return null;
@@ -25,6 +26,26 @@ export default function UBSDetail() {
   const qc = useQueryClient();
   const [selected, setSelected] = useState<string | undefined>(productId);
   const [quantity, setQuantity] = useState(1);
+  const [isFav, setIsFav] = useState(false);
+
+  useEffect(() => {
+    prefs.get().then((p) => {
+      if (p.favoriteUbsIds?.includes(id ?? "")) setIsFav(true);
+    });
+  }, [id]);
+
+  async function toggleFavorite() {
+    const p = await prefs.get();
+    const current = new Set(p.favoriteUbsIds ?? []);
+    if (current.has(id!)) {
+      current.delete(id!);
+      setIsFav(false);
+    } else {
+      current.add(id!);
+      setIsFav(true);
+    }
+    await prefs.set({ favoriteUbsIds: Array.from(current) });
+  }
 
   const q = useQuery({
     queryKey: ["ubs", id],
@@ -89,7 +110,19 @@ export default function UBSDetail() {
                 <Icon name="pin" size={22} color={colors.brand} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.title}>{q.data.ubs.name}</Text>
+                <View style={styles.titleRow}>
+                  <Text style={styles.title}>{q.data.ubs.name}</Text>
+                  <Pressable
+                    onPress={toggleFavorite}
+                    style={({ pressed }) => [
+                      styles.favBtn,
+                      isFav && styles.favBtnActive,
+                      pressed && { opacity: 0.7 },
+                    ]}
+                  >
+                    <Icon name={isFav ? "check" : "plus"} size={16} color={isFav ? "#fff" : colors.brand} />
+                  </Pressable>
+                </View>
                 <Text style={styles.sub}>{q.data.ubs.address}</Text>
                 <Text style={styles.sub}>
                   {q.data.ubs.city}/{q.data.ubs.state}
@@ -272,7 +305,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  title: { ...typography.h1, color: colors.text },
+  title: { ...typography.h1, color: colors.text, flex: 1 },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  favBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.brandSoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  favBtnActive: { backgroundColor: colors.brand },
   sub: { ...typography.small, color: colors.textMuted, marginTop: 2 },
   hours: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6, flexWrap: "wrap" },
   hoursText: { ...typography.small, color: colors.textMuted },

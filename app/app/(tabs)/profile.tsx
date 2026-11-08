@@ -137,8 +137,15 @@ export default function Profile() {
             />
           </Card>
 
-          <SectionHeader title="Preferências" subtitle="Notificações e lista de reposição" />
+          <SectionHeader title="Navegação" subtitle="Áreas do app" />
           <Card padded={false}>
+            <MenuRow
+              icon="clipboard"
+              label="Histórico de reservas"
+              sub="Retiradas, canceladas e expiradas"
+              onPress={() => router.push("/history")}
+            />
+            <Divider />
             <MenuRow
               icon="bell"
               label="Avisos de reposição"
@@ -146,6 +153,16 @@ export default function Profile() {
               onPress={() => router.push("/watchlist")}
             />
             <Divider />
+            <MenuRow
+              icon="pill"
+              label="Catálogo de medicamentos"
+              sub="Buscar e explorar"
+              onPress={() => router.push("/catalog")}
+            />
+          </Card>
+
+          <SectionHeader title="Preferências" subtitle="Notificações" />
+          <Card padded={false}>
             <MenuRow
               icon="bell-off"
               label="Notificações push"

@@ -2,6 +2,34 @@ import * as SecureStore from "expo-secure-store";
 
 const TOKEN_KEY = "citizen.jwt";
 const PUSH_KEY = "citizen.pushToken";
+const PREFS_KEY = "citizen.prefs";
+
+export type Prefs = {
+  defaultRadiusKm?: 10 | 50 | 200 | 500 | 1000;
+  favoriteUbsIds?: string[];
+  recentSearches?: string[];
+};
+
+export const prefs = {
+  async get(): Promise<Prefs> {
+    const raw = await SecureStore.getItemAsync(PREFS_KEY);
+    if (!raw) return {};
+    try {
+      return JSON.parse(raw) as Prefs;
+    } catch {
+      return {};
+    }
+  },
+  async set(patch: Partial<Prefs>): Promise<Prefs> {
+    const current = await this.get();
+    const next = { ...current, ...patch };
+    await SecureStore.setItemAsync(PREFS_KEY, JSON.stringify(next));
+    return next;
+  },
+  async clear(): Promise<void> {
+    await SecureStore.deleteItemAsync(PREFS_KEY);
+  },
+};
 
 export const auth = {
   async getToken(): Promise<string | null> {
