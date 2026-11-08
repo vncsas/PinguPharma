@@ -13,6 +13,8 @@ datasource db {
 // UserStatus: ACTIVE | INACTIVE | BLOCKED
 // SaleStatus: COMPLETED | CANCELED
 // PaymentMethod: CASH | CREDIT | DEBIT | PIX | OTHER
+// ReservationStatus: PENDING | FULFILLED | EXPIRED | CANCELED
+// PushPlatform: IOS | ANDROID | WEB
 
 model User {
   id                String        @id @default(cuid())
@@ -36,6 +38,7 @@ model User {
 model Product {
   id              String    @id @default(cuid())
   name            String
+  genericName     String?   // Nome genérico / DCB (princípio ativo)
   sku             String    @unique
   description     String?
   price           Float
@@ -46,8 +49,11 @@ model Product {
 
   batches         Batch[]
   saleItems       SaleItem[]
+  ubsStocks       UBSStock[]
+  reservations    Reservation[]
 
   @@index([name])
+  @@index([genericName])
   @@map("products")
 }
 
@@ -137,4 +143,115 @@ model ActivityLog {
   @@index([entity, entityId])
   @@index([createdAt])
   @@map("activity_logs")
+}
+
+// ============================================================
+// Portal público de medicamentos — cidadão, UBS, reservas, push
+// ============================================================
+
+model UBS {
+  id            String        @id @default(cuid())
+  name          String
+  address       String
+  city          String
+  state         String
+  zip           String?
+  latitude      Float
+  longitude     Float
+  phone         String?
+  openingHours  String?       // JSON string: {"mon":"07:00-17:00",...}
+  active        Boolean       @default(true)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  stocks        UBSStock[]
+  reservations  Reservation[]
+
+  @@index([city])
+  @@index([active])
+  @@map("ubs")
+}
+
+model UBSStock {
+  id          String    @id @default(cuid())
+  ubsId       String
+  productId   String
+  quantity    Int       @default(0)
+  updatedAt   DateTime  @updatedAt
+
+  ubs         UBS       @relation(fields: [ubsId], references: [id], onDelete: Cascade)
+  product     Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([ubsId, productId])
+  @@index([productId])
+  @@map("ubs_stocks")
+}
+
+model Citizen {
+  id            String        @id @default(cuid())
+  name          String
+  cpf           String        @unique
+  email         String?       @unique
+  phone         String?
+  passwordHash  String
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  reservations  Reservation[]
+  pushTokens    PushToken[]
+  watchlist     StockWatch[]
+
+  @@map("citizens")
+}
+
+model Reservation {
+  id          String    @id @default(cuid())
+  code        String    @unique                // Código curto para retirar na UBS
+  citizenId   String
+  ubsId       String
+  productId   String
+  quantity    Int
+  status      String    @default("PENDING")   // PENDING | FULFILLED | EXPIRED | CANCELED
+  expiresAt   DateTime
+  fulfilledAt DateTime?
+  canceledAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  citizen     Citizen   @relation(fields: [citizenId], references: [id], onDelete: Cascade)
+  ubs         UBS       @relation(fields: [ubsId], references: [id])
+  product     Product   @relation(fields: [productId], references: [id])
+
+  @@index([citizenId])
+  @@index([status])
+  @@index([expiresAt])
+  @@map("reservations")
+}
+
+// Interesse do cidadão em ser notificado quando produto voltar a ter estoque
+model StockWatch {
+  id          String    @id @default(cuid())
+  citizenId   String
+  productId   String
+  createdAt   DateTime  @default(now())
+
+  citizen     Citizen   @relation(fields: [citizenId], references: [id], onDelete: Cascade)
+
+  @@unique([citizenId, productId])
+  @@index([productId])
+  @@map("stock_watches")
+}
+
+model PushToken {
+  id          String    @id @default(cuid())
+  citizenId   String
+  token       String    @unique
+  platform    String    @default("ANDROID")   // IOS | ANDROID | WEB
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  citizen     Citizen   @relation(fields: [citizenId], references: [id], onDelete: Cascade)
+
+  @@index([citizenId])
+  @@map("push_tokens")
 }

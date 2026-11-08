@@ -5,11 +5,19 @@ import { PrismaSaleRepository } from "../../infrastructure/database/repositories
 import { PrismaCustomerRepository } from "../../infrastructure/database/repositories/PrismaCustomerRepository.js";
 import { PrismaActivityLogRepository } from "../../infrastructure/database/repositories/PrismaActivityLogRepository.js";
 import { PrismaBatchRepository } from "../../infrastructure/database/repositories/PrismaBatchRepository.js";
+import { PrismaUBSRepository } from "../../infrastructure/database/repositories/PrismaUBSRepository.js";
+import { PrismaCitizenRepository } from "../../infrastructure/database/repositories/PrismaCitizenRepository.js";
+import { PrismaReservationRepository } from "../../infrastructure/database/repositories/PrismaReservationRepository.js";
+import { PrismaPushTokenRepository } from "../../infrastructure/database/repositories/PrismaPushTokenRepository.js";
+import { PrismaStockWatchRepository } from "../../infrastructure/database/repositories/PrismaStockWatchRepository.js";
 import { BcryptHasher } from "../../infrastructure/security/BcryptHasher.js";
 import { JwtTokenService } from "../../infrastructure/security/JwtTokenService.js";
+import { CitizenJwtTokenService } from "../../infrastructure/security/CitizenJwtTokenService.js";
 import { OtpTwoFactorService } from "../../infrastructure/security/OtpTwoFactorService.js";
 import { ActivityLoggerAdapter } from "../../infrastructure/audit/ActivityLoggerAdapter.js";
 import { ConsoleMailer } from "../../infrastructure/mail/ConsoleMailer.js";
+import { ExpoPushService, LoggingPushService } from "../../infrastructure/push/ExpoPushService.js";
+import { ReceiptPdfService } from "../../infrastructure/pdf/ReceiptPdfService.js";
 import { env } from "../../config/env.js";
 
 import { LoginUseCase } from "../../application/use-cases/auth/LoginUseCase.js";
@@ -46,6 +54,43 @@ import { ListBatchesUseCase } from "../../application/use-cases/batches/ListBatc
 import { DeleteBatchUseCase } from "../../application/use-cases/batches/DeleteBatchUseCase.js";
 import { CheckExpirationAlertsUseCase } from "../../application/use-cases/alerts/CheckExpirationAlertsUseCase.js";
 
+import {
+  GetCitizenUseCase,
+  LoginCitizenUseCase,
+  RegisterCitizenUseCase,
+} from "../../application/use-cases/citizens/CitizenAuthUseCases.js";
+import { SearchMedicationsUseCase } from "../../application/use-cases/citizens/SearchMedicationsUseCase.js";
+import { FindNearbyUBSUseCase } from "../../application/use-cases/citizens/FindNearbyUBSUseCase.js";
+import {
+  CancelReservationUseCase,
+  CreateReservationUseCase,
+  ExpireOldReservationsUseCase,
+  GetReservationUseCase,
+  ListMyReservationsUseCase,
+} from "../../application/use-cases/citizens/ReservationUseCases.js";
+import { GenerateReceiptUseCase } from "../../application/use-cases/citizens/GenerateReceiptUseCase.js";
+import {
+  AddStockWatchUseCase,
+  ListMyWatchlistUseCase,
+  RegisterPushTokenUseCase,
+  RemovePushTokenUseCase,
+  RemoveStockWatchUseCase,
+} from "../../application/use-cases/citizens/PushUseCases.js";
+import {
+  CreateUBSUseCase,
+  DeleteUBSUseCase,
+  GetUBSUseCase,
+  ListUBSStockUseCase,
+  ListUBSUseCase,
+  UpdateUBSStockUseCase,
+  UpdateUBSUseCase,
+} from "../../application/use-cases/admin/UBSAdminUseCases.js";
+import { CountCitizensUseCase, ListCitizensUseCase } from "../../application/use-cases/admin/CitizensAdminUseCases.js";
+import {
+  FulfillReservationUseCase,
+  ListReservationsAdminUseCase,
+} from "../../application/use-cases/admin/FulfillReservationUseCase.js";
+
 export function buildContainer() {
   const userRepo = new PrismaUserRepository(prisma);
   const productRepo = new PrismaProductRepository(prisma);
@@ -53,17 +98,57 @@ export function buildContainer() {
   const customerRepo = new PrismaCustomerRepository(prisma);
   const activityLogRepo = new PrismaActivityLogRepository(prisma);
   const batchRepo = new PrismaBatchRepository(prisma);
+  const ubsRepo = new PrismaUBSRepository(prisma);
+  const citizenRepo = new PrismaCitizenRepository(prisma);
+  const reservationRepo = new PrismaReservationRepository(prisma);
+  const pushTokenRepo = new PrismaPushTokenRepository(prisma);
+  const stockWatchRepo = new PrismaStockWatchRepository(prisma);
 
   const hasher = new BcryptHasher();
   const tokenService = new JwtTokenService(env.JWT_SECRET, env.JWT_ACCESS_TTL, env.JWT_REFRESH_TTL);
+  const citizenTokenService = new CitizenJwtTokenService(
+    env.CITIZEN_JWT_SECRET,
+    env.CITIZEN_JWT_ACCESS_TTL,
+  );
   const twofa = new OtpTwoFactorService(env.TWOFA_ISSUER);
   const activityLogger = new ActivityLoggerAdapter(activityLogRepo);
   const mailer = new ConsoleMailer();
+  const pushService = env.NODE_ENV === "production" ? new ExpoPushService() : new LoggingPushService();
+  const pdfService = new ReceiptPdfService();
   const webBaseUrl = env.CORS_ORIGIN.split(",")[0];
 
+  const updateUBSStock = new UpdateUBSStockUseCase(
+    prisma,
+    ubsRepo,
+    stockWatchRepo,
+    pushTokenRepo,
+    pushService,
+  );
+
   return {
-    repos: { userRepo, productRepo, saleRepo, customerRepo, activityLogRepo, batchRepo },
-    services: { hasher, tokenService, twofa, activityLogger, mailer },
+    repos: {
+      userRepo,
+      productRepo,
+      saleRepo,
+      customerRepo,
+      activityLogRepo,
+      batchRepo,
+      ubsRepo,
+      citizenRepo,
+      reservationRepo,
+      pushTokenRepo,
+      stockWatchRepo,
+    },
+    services: {
+      hasher,
+      tokenService,
+      citizenTokenService,
+      twofa,
+      activityLogger,
+      mailer,
+      pushService,
+      pdfService,
+    },
     useCases: {
       login: new LoginUseCase(userRepo, hasher, tokenService),
       refresh: new RefreshTokenUseCase(userRepo, tokenService),
@@ -104,6 +189,37 @@ export function buildContainer() {
       listBatches: new ListBatchesUseCase(batchRepo),
       deleteBatch: new DeleteBatchUseCase(batchRepo),
       checkExpirationAlerts: new CheckExpirationAlertsUseCase(batchRepo, productRepo, userRepo, mailer, 30),
+
+      // Portal cidadão
+      registerCitizen: new RegisterCitizenUseCase(citizenRepo, hasher, citizenTokenService),
+      loginCitizen: new LoginCitizenUseCase(citizenRepo, hasher, citizenTokenService),
+      getCitizen: new GetCitizenUseCase(citizenRepo),
+      searchMedications: new SearchMedicationsUseCase(prisma),
+      findNearbyUBS: new FindNearbyUBSUseCase(ubsRepo),
+      createReservation: new CreateReservationUseCase(prisma, reservationRepo, ubsRepo, env.RESERVATION_TTL_HOURS),
+      listMyReservations: new ListMyReservationsUseCase(reservationRepo),
+      getReservation: new GetReservationUseCase(reservationRepo),
+      cancelReservation: new CancelReservationUseCase(prisma, reservationRepo),
+      expireOldReservations: new ExpireOldReservationsUseCase(prisma, reservationRepo),
+      generateReceipt: new GenerateReceiptUseCase(reservationRepo, pdfService),
+      registerPushToken: new RegisterPushTokenUseCase(pushTokenRepo),
+      removePushToken: new RemovePushTokenUseCase(pushTokenRepo),
+      addStockWatch: new AddStockWatchUseCase(stockWatchRepo),
+      removeStockWatch: new RemoveStockWatchUseCase(stockWatchRepo),
+      listMyWatchlist: new ListMyWatchlistUseCase(stockWatchRepo),
+
+      // Admin
+      listUBS: new ListUBSUseCase(ubsRepo),
+      getUBS: new GetUBSUseCase(ubsRepo),
+      createUBS: new CreateUBSUseCase(ubsRepo),
+      updateUBS: new UpdateUBSUseCase(ubsRepo),
+      deleteUBS: new DeleteUBSUseCase(ubsRepo),
+      listUBSStock: new ListUBSStockUseCase(ubsRepo),
+      updateUBSStock,
+      listCitizens: new ListCitizensUseCase(citizenRepo),
+      countCitizens: new CountCitizensUseCase(citizenRepo),
+      fulfillReservation: new FulfillReservationUseCase(prisma, reservationRepo),
+      listReservationsAdmin: new ListReservationsAdminUseCase(reservationRepo),
     },
   };
 }

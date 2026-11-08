@@ -2,6 +2,9 @@ import { lazy, type ComponentType } from "react";
 import {
   BarChart3,
   Boxes,
+  Building2,
+  ClipboardList,
+  HeartPulse,
   History,
   LayoutDashboard,
   Package,
@@ -97,6 +100,24 @@ export const privateRoutes: AppRoute[] = [
     component: lazy(() => import("@/features/reports/pages/Reports")),
     roles: MANAGERS,
     nav: { label: "Relatórios", icon: BarChart3 },
+  },
+  {
+    path: "/ubs",
+    component: lazy(() => import("@/pages/UBS")),
+    roles: MANAGERS,
+    nav: { label: "UBS", icon: Building2 },
+  },
+  {
+    path: "/reservas",
+    component: lazy(() => import("@/pages/Reservations")),
+    roles: MANAGERS,
+    nav: { label: "Reservas", icon: ClipboardList },
+  },
+  {
+    path: "/cidadaos",
+    component: lazy(() => import("@/pages/Citizens")),
+    roles: MANAGERS,
+    nav: { label: "Cidadãos", icon: HeartPulse },
   },
   {
     path: "/usuarios",

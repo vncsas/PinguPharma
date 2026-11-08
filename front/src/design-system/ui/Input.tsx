@@ -43,6 +43,6 @@ export function Label({ children, htmlFor }: { children: React.ReactNode; htmlFo
   );
 }
 
-export function Field({ children }: { children: React.ReactNode }) {
-  return <div className="space-y-1.5">{children}</div>;
+export function Field({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <div className={cn("space-y-1.5", className)}>{children}</div>;
 }
