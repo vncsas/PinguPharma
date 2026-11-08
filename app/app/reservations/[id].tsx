@@ -415,7 +415,7 @@ function QrModal({ visible, code, onClose }: { visible: boolean; code: string; o
         <Text style={styles.modalCode}>{code}</Text>
         <Text style={styles.modalHint}>Apresente ao atendente na UBS</Text>
         <View style={{ marginTop: spacing.xl }}>
-          <Button title="Fechar" onPress={onClose} variant="primary" leading={<Icon name="x" color="#fff" />} />
+          <Button title="Fechar" onPress={onClose} variant="brand" leading={<Icon name="x" color="#fff" />} />
         </View>
       </View>
     </Modal>

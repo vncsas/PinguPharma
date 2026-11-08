@@ -155,43 +155,39 @@ export default function UBSDetail() {
           <Badge tone="brand" label={`${inStock.length} itens`} />
         </View>
 
-        <FlatList
-          data={inStock}
-          keyExtractor={(s) => s.productId}
-          scrollEnabled={false}
-          contentContainerStyle={{ gap: spacing.sm }}
-          ListEmptyComponent={
-            !q.isLoading ? (
-              <EmptyState
-                icon={<Icon name="pill" size={22} color={colors.brand} />}
-                title="Sem itens disponíveis"
-                subtitle="Volte depois para novas remessas."
-              />
-            ) : null
-          }
-          renderItem={({ item }) => {
-            const active = item.productId === selected;
-            return (
-              <Card
-                onPress={() => selectProduct(item.productId)}
-                style={[
-                  styles.stockCard,
-                  active && { borderColor: colors.brand, borderWidth: 2, backgroundColor: colors.brandSoft },
-                ]}
-              >
-                <View style={styles.stockRow}>
-                  <View style={styles.iconBubble}>
-                    <Icon name="pill" size={18} color={colors.brand} />
+        {inStock.length === 0 && !q.isLoading ? (
+          <EmptyState
+            icon={<Icon name="pill" size={22} color={colors.brand} />}
+            title="Sem itens disponíveis"
+            subtitle="Volte depois para novas remessas."
+          />
+        ) : (
+          <View style={{ gap: spacing.sm }}>
+            {inStock.map((item) => {
+              const active = item.productId === selected;
+              return (
+                <Card
+                  key={item.productId}
+                  onPress={() => selectProduct(item.productId)}
+                  style={[
+                    styles.stockCard,
+                    active && { borderColor: colors.brand, borderWidth: 2, backgroundColor: colors.brandSoft },
+                  ]}
+                >
+                  <View style={styles.stockRow}>
+                    <View style={styles.iconBubble}>
+                      <Icon name="pill" size={18} color={colors.brand} />
+                    </View>
+                    <Text style={styles.stockName}>{item.productName}</Text>
+                    <View style={styles.qtyChip}>
+                      <Text style={styles.qtyText}>{item.quantity}</Text>
+                    </View>
                   </View>
-                  <Text style={styles.stockName}>{item.productName}</Text>
-                  <View style={styles.qtyChip}>
-                    <Text style={styles.qtyText}>{item.quantity}</Text>
-                  </View>
-                </View>
-              </Card>
-            );
-          }}
-        />
+                </Card>
+              );
+            })}
+          </View>
+        )}
 
         {outOfStock.length > 0 && (
           <>

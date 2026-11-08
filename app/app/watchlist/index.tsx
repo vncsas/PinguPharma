@@ -69,7 +69,7 @@ export default function Watchlist() {
         <Button
           title={showAdd ? "Fechar busca" : "Adicionar medicamento"}
           onPress={() => setShowAdd((v) => !v)}
-          variant={showAdd ? "secondary" : "primary"}
+          variant={showAdd ? "secondary" : "brand"}
           fullWidth
           leading={<Icon name={showAdd ? "x" : "plus"} color={showAdd ? colors.text : "#fff"} />}
         />
