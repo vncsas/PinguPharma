@@ -26,9 +26,9 @@ export const nearbyUBSQuerySchema = z.object({
   latitude: z.coerce.number().min(-90).max(90),
   longitude: z.coerce.number().min(-180).max(180),
   productId: z.string().optional(),
-  radiusKm: z.coerce.number().positive().max(200).optional(),
+  radiusKm: z.coerce.number().positive().max(2000).optional(),
   onlyInStock: z.coerce.boolean().optional(),
-  limit: z.coerce.number().int().positive().max(50).optional(),
+  limit: z.coerce.number().int().positive().max(200).optional(),
 });
 
 export const createReservationBodySchema = z.object({
