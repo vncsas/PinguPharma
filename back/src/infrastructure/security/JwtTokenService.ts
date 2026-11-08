@@ -1,4 +1,4 @@
-import jwt from "jsonwebtoken";
+import jwt, { type SignOptions } from "jsonwebtoken";
 import type {
   AccessTokenPayload,
   ChallengeTokenPayload,
@@ -17,11 +17,11 @@ export class JwtTokenService implements ITokenService {
   ) {}
 
   signAccess(payload: Omit<AccessTokenPayload, "type">): string {
-    return jwt.sign({ ...payload, type: "access" }, this.secret, { expiresIn: this.accessTtl });
+    return jwt.sign({ ...payload, type: "access" }, this.secret, { expiresIn: this.accessTtl as SignOptions["expiresIn"] });
   }
 
   signRefresh(payload: Omit<RefreshTokenPayload, "type">): string {
-    return jwt.sign({ ...payload, type: "refresh" }, this.secret, { expiresIn: this.refreshTtl });
+    return jwt.sign({ ...payload, type: "refresh" }, this.secret, { expiresIn: this.refreshTtl as SignOptions["expiresIn"] });
   }
 
   signChallenge(payload: Omit<ChallengeTokenPayload, "type">): string {

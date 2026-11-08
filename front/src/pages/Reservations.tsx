@@ -63,7 +63,7 @@ export default function ReservationsPage() {
       qc.invalidateQueries({ queryKey: ["reservations-admin"] });
       setTimeout(() => setFulfillMsg(null), 4000);
     },
-    onError: (err: any) => setFulfillMsg(err.message ?? "Erro"),
+    onError: (err: Error) => setFulfillMsg(err.message ?? "Erro"),
   });
 
   return (

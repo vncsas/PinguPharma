@@ -17,7 +17,7 @@ export async function alertsRoutes(app: FastifyInstance, container: Container) {
         {
           action: "ALERTS_TRIGGERED",
           entity: "Alerts",
-          metadata: summary,
+          metadata: summary as unknown as Record<string, unknown>,
         },
       );
       return reply.send({ summary });

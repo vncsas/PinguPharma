@@ -167,7 +167,7 @@ function UBSFormModal({
         ? portalApi.updateUBS(initial!.id, form)
         : portalApi.createUBS(form),
     onSuccess,
-    onError: (err: any) => setError(err.message ?? "Erro"),
+    onError: (err: Error) => setError(err.message ?? "Erro"),
   });
 
   return (
@@ -314,7 +314,7 @@ function StockRow({
       else setMsg("Salvo.");
       setTimeout(() => setMsg(null), 3000);
     },
-    onError: (err: any) => setMsg(err.message ?? "Erro ao salvar"),
+    onError: (err: Error) => setMsg(err.message ?? "Erro ao salvar"),
   });
 
   return (

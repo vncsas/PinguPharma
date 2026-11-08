@@ -40,7 +40,7 @@ export interface SaleItemDetail {
   subtotal: number;
 }
 
-export interface SaleDetail extends Sale {
+export interface SaleDetail extends Omit<Sale, "items"> {
   userName: string;
   customerName: string | null;
   items: SaleItemDetail[];

@@ -1,4 +1,4 @@
-import Fastify from "fastify";
+import Fastify, { type FastifyBaseLogger } from "fastify";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import sensible from "@fastify/sensible";
@@ -24,7 +24,7 @@ import { adminUBSRoutes } from "./interfaces/http/routes/admin-ubs.routes.js";
 import { logger } from "./shared/logger.js";
 
 export async function buildApp() {
-  const app = Fastify({ loggerInstance: logger });
+  const app = Fastify({ logger: logger as unknown as FastifyBaseLogger });
   const container = buildContainer();
 
   await app.register(helmet, { contentSecurityPolicy: false });
