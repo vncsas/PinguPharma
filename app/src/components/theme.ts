@@ -11,16 +11,16 @@ export const colors = {
   textMuted: "#5B6478",
   textSubtle: "#8A93A6",
 
-  brand: "#0096C7",
-  brandDark: "#0077B6",
-  brandLight: "#CAF0F8",
-  brandSoft: "#E7F5FA",
+  brand: "#2563EB",
+  brandDark: "#1D4ED8",
+  brandLight: "#DBEAFE",
+  brandSoft: "#EFF6FF",
 
-  primary: "#0096C7",
+  primary: "#2563EB",
   primaryText: "#FFFFFF",
 
-  gradStart: "#0096C7",
-  gradEnd: "#48CAE4",
+  gradStart: "#2563EB",
+  gradEnd: "#60A5FA",
 
   accentOrange: "#F58220",
   accentAmber: "#F5B424",

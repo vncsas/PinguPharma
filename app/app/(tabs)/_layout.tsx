@@ -25,7 +25,7 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: colors.textSubtle,
       }}
     >
-      <Tabs.Screen name="home" options={{ title: "Buscar", tabBarIcon: tabIcon("search") }} />
+      <Tabs.Screen name="home" options={{ title: "Início", tabBarIcon: tabIcon("home") }} />
       <Tabs.Screen name="ubs" options={{ title: "UBS", tabBarIcon: tabIcon("pin") }} />
       <Tabs.Screen name="reservations" options={{ title: "Reservas", tabBarIcon: tabIcon("clipboard") }} />
       <Tabs.Screen name="profile" options={{ title: "Perfil", tabBarIcon: tabIcon("user") }} />

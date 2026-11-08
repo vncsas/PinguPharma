@@ -26,7 +26,10 @@ export type IconName =
   | "minus"
   | "clock"
   | "calendar"
-  | "wifi-off";
+  | "wifi-off"
+  | "home"
+  | "map"
+  | "star";
 
 export function Icon({ name, size = 20, color = colors.textSoft }: Props) {
   const s = size;
@@ -187,6 +190,25 @@ export function Icon({ name, size = 20, color = colors.textSoft }: Props) {
       return (
         <Svg width={s} height={s} viewBox="0 0 24 24" fill="none">
           <Path d="M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 12a10 10 0 0 1 4-2.6M19 12a10 10 0 0 0-5-2.8M12 20h.01" stroke={color} strokeWidth={2} strokeLinecap="round" />
+        </Svg>
+      );
+    case "home":
+      return (
+        <Svg width={s} height={s} viewBox="0 0 24 24" fill="none">
+          <Path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1v-8.5Z" stroke={color} strokeWidth={2} strokeLinejoin="round" />
+        </Svg>
+      );
+    case "map":
+      return (
+        <Svg width={s} height={s} viewBox="0 0 24 24" fill="none">
+          <Path d="M9 4 3 7v13l6-3 6 3 6-3V4l-6 3-6-3Z" stroke={color} strokeWidth={2} strokeLinejoin="round" />
+          <Path d="M9 4v13M15 7v13" stroke={color} strokeWidth={2} />
+        </Svg>
+      );
+    case "star":
+      return (
+        <Svg width={s} height={s} viewBox="0 0 24 24" fill="none">
+          <Path d="m12 3 2.9 5.9 6.5.9-4.7 4.6 1.1 6.4L12 17.8 6.2 20.8l1.1-6.4L2.6 9.8l6.5-.9L12 3Z" stroke={color} strokeWidth={2} strokeLinejoin="round" fill={color === "#fff" || color === "#FFFFFF" ? color : "none"} />
         </Svg>
       );
     default:

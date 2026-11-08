@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Screen } from "@/components/Screen";
-import { Badge, Button, Card, EmptyState, Icon } from "@/components/ui";
-import { colors, radius, spacing, typography } from "@/components/theme";
+import { Badge, Button, EmptyState, Icon } from "@/components/ui";
+import { colors, radius, shadow, spacing, typography } from "@/components/theme";
 import { portalApi } from "@/features/portal/api";
-import type { UBSStockItem } from "@/features/portal/types";
 import { prefs } from "@/lib/auth";
 
 function isOpenNow(openingHours: string | null): boolean | null {
@@ -94,9 +93,22 @@ export default function UBSDetail() {
     setQuantity(1);
   }
 
+  async function openRoute() {
+    if (!q.data?.ubs) return;
+    const { latitude, longitude, name } = q.data.ubs;
+    const label = encodeURIComponent(name);
+    const url =
+      Platform.OS === "ios"
+        ? `maps://?q=${label}&ll=${latitude},${longitude}`
+        : `geo:${latitude},${longitude}?q=${latitude},${longitude}(${label})`;
+    const fallback = `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}`;
+    const ok = await Linking.canOpenURL(url);
+    Linking.openURL(ok ? url : fallback).catch(() => Linking.openURL(fallback));
+  }
+
   return (
-    <Screen scroll padded={false}>
-      <View style={styles.content}>
+    <Screen padded={false}>
+      <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: 180, gap: spacing.md }}>
         {q.isLoading && (
           <View style={styles.loader}>
             <ActivityIndicator color={colors.brand} />
@@ -104,14 +116,14 @@ export default function UBSDetail() {
         )}
 
         {q.data?.ubs && (
-          <Card style={styles.header}>
+          <View style={styles.header}>
             <View style={styles.headerRow}>
               <View style={styles.iconBubbleLg}>
                 <Icon name="pin" size={22} color={colors.brand} />
               </View>
               <View style={{ flex: 1 }}>
                 <View style={styles.titleRow}>
-                  <Text style={styles.title}>{q.data.ubs.name}</Text>
+                  <Text style={styles.title} numberOfLines={2}>{q.data.ubs.name}</Text>
                   <Pressable
                     onPress={toggleFavorite}
                     style={({ pressed }) => [
@@ -120,39 +132,46 @@ export default function UBSDetail() {
                       pressed && { opacity: 0.7 },
                     ]}
                   >
-                    <Icon name={isFav ? "check" : "plus"} size={16} color={isFav ? "#fff" : colors.brand} />
+                    <Icon name="star" size={16} color={isFav ? "#fff" : colors.brand} />
                   </Pressable>
                 </View>
                 <Text style={styles.sub}>{q.data.ubs.address}</Text>
-                <Text style={styles.sub}>
-                  {q.data.ubs.city}/{q.data.ubs.state}
-                </Text>
+                <Text style={styles.sub}>{q.data.ubs.city}/{q.data.ubs.state}</Text>
                 {q.data.ubs.openingHours && (
                   <View style={styles.hours}>
                     <Icon name="clock" size={14} color={colors.textMuted} />
                     <Text style={styles.hoursText}>{q.data.ubs.openingHours}</Text>
                     {openStatus !== null && (
-                      <Badge
-                        tone={openStatus ? "success" : "danger"}
-                        label={openStatus ? "Aberta" : "Fechada"}
-                      />
+                      <Badge tone={openStatus ? "success" : "danger"} label={openStatus ? "Aberta" : "Fechada"} />
                     )}
                   </View>
                 )}
                 {q.data.ubs.phone && (
-                  <View style={styles.hours}>
-                    <Icon name="phone" size={14} color={colors.textMuted} />
-                    <Text style={styles.hoursText}>{q.data.ubs.phone}</Text>
-                  </View>
+                  <Pressable
+                    onPress={() => Linking.openURL(`tel:${q.data!.ubs.phone?.replace(/\D/g, "")}`)}
+                    style={styles.hours}
+                  >
+                    <Icon name="phone" size={14} color={colors.brand} />
+                    <Text style={[styles.hoursText, { color: colors.brand, textDecorationLine: "underline" }]}>
+                      {q.data.ubs.phone}
+                    </Text>
+                  </Pressable>
                 )}
               </View>
             </View>
-          </Card>
+            <Pressable
+              onPress={openRoute}
+              style={({ pressed }) => [styles.routeBtn, pressed && { opacity: 0.85 }]}
+            >
+              <Icon name="map" size={16} color="#fff" />
+              <Text style={styles.routeBtnText}>Rota até a UBS</Text>
+            </Pressable>
+          </View>
         )}
 
         <View style={styles.sectionHeader}>
           <Text style={styles.section}>Estoque disponível</Text>
-          <Badge tone="brand" label={`${inStock.length} itens`} />
+          <Badge tone="brand" label={`${inStock.length} ${inStock.length === 1 ? "item" : "itens"}`} />
         </View>
 
         {inStock.length === 0 && !q.isLoading ? (
@@ -166,24 +185,23 @@ export default function UBSDetail() {
             {inStock.map((item) => {
               const active = item.productId === selected;
               return (
-                <Card
+                <Pressable
                   key={item.productId}
                   onPress={() => selectProduct(item.productId)}
-                  style={[
-                    styles.stockCard,
-                    active && { borderColor: colors.brand, borderWidth: 2, backgroundColor: colors.brandSoft },
+                  style={({ pressed }) => [
+                    styles.stockItem,
+                    active && styles.stockItemActive,
+                    pressed && { opacity: 0.85 },
                   ]}
                 >
-                  <View style={styles.stockRow}>
-                    <View style={styles.iconBubble}>
-                      <Icon name="pill" size={18} color={colors.brand} />
-                    </View>
-                    <Text style={styles.stockName}>{item.productName}</Text>
-                    <View style={styles.qtyChip}>
-                      <Text style={styles.qtyText}>{item.quantity}</Text>
-                    </View>
+                  <View style={styles.iconBubble}>
+                    <Icon name="pill" size={18} color={colors.brand} />
                   </View>
-                </Card>
+                  <Text style={styles.stockName} numberOfLines={2}>{item.productName}</Text>
+                  <View style={styles.qtyChip}>
+                    <Text style={styles.qtyText}>{item.quantity}</Text>
+                  </View>
+                </Pressable>
               );
             })}
           </View>
@@ -196,23 +214,18 @@ export default function UBSDetail() {
               <Badge tone="neutral" label={`${outOfStock.length}`} />
             </View>
             <Text style={styles.outHint}>Toque no sino para ser avisado quando chegar.</Text>
-            {outOfStock.map((item: UBSStockItem) => {
-              const watched = watchedIds.has(item.productId);
-              return (
-                <Card key={item.productId} style={styles.stockCard}>
-                  <View style={styles.stockRow}>
-                    <View style={[styles.iconBubble, { backgroundColor: colors.surfaceAlt }]}>
+            <View style={{ gap: spacing.sm }}>
+              {outOfStock.map((item) => {
+                const watched = watchedIds.has(item.productId);
+                return (
+                  <View key={item.productId} style={styles.stockItemMuted}>
+                    <View style={styles.iconBubbleMuted}>
                       <Icon name="pill" size={18} color={colors.textMuted} />
                     </View>
-                    <Text style={[styles.stockName, { color: colors.textMuted }]} numberOfLines={1}>
-                      {item.productName}
-                    </Text>
+                    <Text style={styles.stockNameMuted} numberOfLines={2}>{item.productName}</Text>
                     <Pressable
                       onPress={() =>
-                        toggleWatch.mutate({
-                          pid: item.productId,
-                          action: watched ? "remove" : "add",
-                        })
+                        toggleWatch.mutate({ pid: item.productId, action: watched ? "remove" : "add" })
                       }
                       disabled={toggleWatch.isPending}
                       style={({ pressed }) => [
@@ -221,19 +234,15 @@ export default function UBSDetail() {
                         pressed && { opacity: 0.7 },
                       ]}
                     >
-                      <Icon
-                        name={watched ? "bell" : "bell-off"}
-                        size={16}
-                        color={watched ? "#fff" : colors.brand}
-                      />
+                      <Icon name={watched ? "bell" : "bell-off"} size={16} color={watched ? "#fff" : colors.brand} />
                     </Pressable>
                   </View>
-                </Card>
-              );
-            })}
+                );
+              })}
+            </View>
           </>
         )}
-      </View>
+      </ScrollView>
 
       {selectedItem && (
         <View style={styles.footer}>
@@ -243,11 +252,7 @@ export default function UBSDetail() {
               <Pressable
                 onPress={() => changeQty(-1)}
                 disabled={quantity <= 1}
-                style={({ pressed }) => [
-                  styles.stepBtn,
-                  quantity <= 1 && { opacity: 0.4 },
-                  pressed && { opacity: 0.6 },
-                ]}
+                style={({ pressed }) => [styles.stepBtn, quantity <= 1 && { opacity: 0.4 }, pressed && { opacity: 0.6 }]}
               >
                 <Text style={styles.stepText}>−</Text>
               </Pressable>
@@ -255,11 +260,7 @@ export default function UBSDetail() {
               <Pressable
                 onPress={() => changeQty(1)}
                 disabled={quantity >= maxQty}
-                style={({ pressed }) => [
-                  styles.stepBtn,
-                  quantity >= maxQty && { opacity: 0.4 },
-                  pressed && { opacity: 0.6 },
-                ]}
+                style={({ pressed }) => [styles.stepBtn, quantity >= maxQty && { opacity: 0.4 }, pressed && { opacity: 0.6 }]}
               >
                 <Text style={styles.stepText}>+</Text>
               </Pressable>
@@ -267,7 +268,7 @@ export default function UBSDetail() {
             <Text style={styles.qtyMax}>máx {maxQty}</Text>
           </View>
           <Button
-            title={reserve.isPending ? "Reservando…" : `Reservar ${quantity}x ${selectedItem.productName}`}
+            title={reserve.isPending ? "Reservando…" : `Reservar ${quantity}x`}
             onPress={() => reserve.mutate()}
             loading={reserve.isPending}
             size="lg"
@@ -281,103 +282,95 @@ export default function UBSDetail() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: 180 },
   loader: { paddingVertical: spacing.xl, alignItems: "center" },
-  header: { padding: spacing.lg },
+  header: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    gap: spacing.md,
+    ...shadow.card,
+  },
   headerRow: { flexDirection: "row", gap: spacing.md, alignItems: "flex-start" },
   iconBubbleLg: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: colors.brandSoft,
-    alignItems: "center",
-    justifyContent: "center",
+    width: 48, height: 48, borderRadius: 24,
+    backgroundColor: colors.brandSoft, alignItems: "center", justifyContent: "center",
   },
   iconBubble: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.brandSoft,
-    alignItems: "center",
-    justifyContent: "center",
+    width: 36, height: 36, borderRadius: 18,
+    backgroundColor: colors.brandSoft, alignItems: "center", justifyContent: "center",
+  },
+  iconBubbleMuted: {
+    width: 36, height: 36, borderRadius: 18,
+    backgroundColor: colors.surfaceAlt, alignItems: "center", justifyContent: "center",
   },
   title: { ...typography.h1, color: colors.text, flex: 1 },
-  titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  titleRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   favBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.brandSoft,
-    alignItems: "center",
-    justifyContent: "center",
+    width: 36, height: 36, borderRadius: 18,
+    backgroundColor: colors.brandSoft, alignItems: "center", justifyContent: "center",
   },
   favBtnActive: { backgroundColor: colors.brand },
   sub: { ...typography.small, color: colors.textMuted, marginTop: 2 },
   hours: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6, flexWrap: "wrap" },
   hoursText: { ...typography.small, color: colors.textMuted },
+  routeBtn: {
+    flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
+    backgroundColor: colors.brand, paddingVertical: 12, borderRadius: radius.md,
+  },
+  routeBtnText: { color: "#fff", ...typography.bodyBold },
+
   sectionHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginTop: spacing.md,
+    flexDirection: "row", justifyContent: "space-between", alignItems: "center",
+    marginTop: spacing.sm,
   },
   section: { ...typography.h2, color: colors.text },
   outHint: { ...typography.small, color: colors.textMuted, marginBottom: 4 },
-  stockCard: { padding: spacing.md },
-  stockRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+
+  stockItem: {
+    flexDirection: "row", alignItems: "center", gap: spacing.md,
+    backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border,
+  },
+  stockItemActive: {
+    borderColor: colors.brand, borderWidth: 2, backgroundColor: colors.brandSoft,
+  },
+  stockItemMuted: {
+    flexDirection: "row", alignItems: "center", gap: spacing.md,
+    backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border,
+    opacity: 0.85,
+  },
   stockName: { ...typography.bodyBold, color: colors.text, flex: 1 },
+  stockNameMuted: { ...typography.bodyBold, color: colors.textMuted, flex: 1 },
   qtyChip: {
-    backgroundColor: colors.brand,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: radius.pill,
-    minWidth: 36,
-    alignItems: "center",
+    backgroundColor: colors.brand, paddingHorizontal: 12, paddingVertical: 4,
+    borderRadius: radius.pill, minWidth: 40, alignItems: "center",
   },
   qtyText: { color: "#fff", ...typography.small, fontWeight: "700" },
   bellBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.brandSoft,
-    alignItems: "center",
-    justifyContent: "center",
+    width: 36, height: 36, borderRadius: 18,
+    backgroundColor: colors.brandSoft, alignItems: "center", justifyContent: "center",
   },
   bellBtnActive: { backgroundColor: colors.brand },
+
   footer: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    padding: spacing.lg,
-    backgroundColor: colors.bg,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-    gap: spacing.sm,
+    position: "absolute", left: 0, right: 0, bottom: 0,
+    padding: spacing.lg, backgroundColor: colors.bg,
+    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, gap: spacing.sm,
   },
-  qtyRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-  },
+  qtyRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   qtyLabel: { ...typography.small, color: colors.textMuted, flex: 1 },
   stepper: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: colors.surface,
-    borderRadius: radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    paddingHorizontal: 4,
-    paddingVertical: 2,
+    flexDirection: "row", alignItems: "center", gap: 8,
+    backgroundColor: colors.surface, borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border,
+    paddingHorizontal: 4, paddingVertical: 2,
   },
   stepBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
+    width: 32, height: 32, borderRadius: 16,
+    alignItems: "center", justifyContent: "center",
     backgroundColor: colors.brandSoft,
   },
   stepText: { ...typography.h2, color: colors.brand, lineHeight: 22 },
