@@ -1,16 +1,30 @@
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Screen } from "@/components/Screen";
 import { Badge, Button, Card, EmptyState, Icon } from "@/components/ui";
 import { colors, radius, spacing, typography } from "@/components/theme";
 import { portalApi } from "@/features/portal/api";
+import type { UBSStockItem } from "@/features/portal/types";
+
+function isOpenNow(openingHours: string | null): boolean | null {
+  if (!openingHours) return null;
+  const m = openingHours.match(/(\d{1,2})[:h](\d{2})?\s*[-–às]+\s*(\d{1,2})[:h](\d{2})?/i);
+  if (!m) return null;
+  const [, sh, sm, eh, em] = m;
+  const now = new Date();
+  const mins = now.getHours() * 60 + now.getMinutes();
+  const start = parseInt(sh, 10) * 60 + parseInt(sm ?? "0", 10);
+  const end = parseInt(eh, 10) * 60 + parseInt(em ?? "0", 10);
+  return mins >= start && mins <= end;
+}
 
 export default function UBSDetail() {
   const { id, productId } = useLocalSearchParams<{ id: string; productId?: string }>();
   const qc = useQueryClient();
   const [selected, setSelected] = useState<string | undefined>(productId);
+  const [quantity, setQuantity] = useState(1);
 
   const q = useQuery({
     queryKey: ["ubs", id],
@@ -18,18 +32,46 @@ export default function UBSDetail() {
     enabled: !!id,
   });
 
-  const stock = useMemo(() => q.data?.stock.filter((s) => s.quantity > 0) ?? [], [q.data]);
-  const selectedItem = stock.find((s) => s.productId === selected);
+  const watchlist = useQuery({
+    queryKey: ["watchlist"],
+    queryFn: () => portalApi.listWatchlist(),
+  });
+  const watchedIds = useMemo(
+    () => new Set((watchlist.data ?? []).map((p) => p.id)),
+    [watchlist.data],
+  );
+
+  const inStock = useMemo(() => q.data?.stock.filter((s) => s.quantity > 0) ?? [], [q.data]);
+  const outOfStock = useMemo(() => q.data?.stock.filter((s) => s.quantity === 0) ?? [], [q.data]);
+  const selectedItem = inStock.find((s) => s.productId === selected);
+  const maxQty = Math.min(3, selectedItem?.quantity ?? 1);
+  const openStatus = isOpenNow(q.data?.ubs.openingHours ?? null);
 
   const reserve = useMutation({
     mutationFn: () =>
-      portalApi.createReservation({ ubsId: id!, productId: selected!, quantity: 1 }),
+      portalApi.createReservation({ ubsId: id!, productId: selected!, quantity }),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["my-reservations"] });
       router.replace({ pathname: "/reservations/[id]", params: { id: r.id } });
     },
-    onError: (e: any) => Alert.alert("Falha", e?.message ?? "Erro ao reservar"),
+    onError: (e: Error) => Alert.alert("Falha", e?.message ?? "Erro ao reservar"),
   });
+
+  const toggleWatch = useMutation({
+    mutationFn: ({ pid, action }: { pid: string; action: "add" | "remove" }) =>
+      action === "add" ? portalApi.addWatchlist(pid) : portalApi.removeWatchlist(pid),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["watchlist"] }),
+    onError: (e: Error) => Alert.alert("Erro", e?.message ?? "Falha ao atualizar aviso"),
+  });
+
+  function changeQty(delta: number) {
+    setQuantity((cur) => Math.max(1, Math.min(maxQty, cur + delta)));
+  }
+
+  function selectProduct(pid: string) {
+    setSelected(pid);
+    setQuantity(1);
+  }
 
   return (
     <Screen scroll padded={false}>
@@ -56,6 +98,18 @@ export default function UBSDetail() {
                   <View style={styles.hours}>
                     <Icon name="clock" size={14} color={colors.textMuted} />
                     <Text style={styles.hoursText}>{q.data.ubs.openingHours}</Text>
+                    {openStatus !== null && (
+                      <Badge
+                        tone={openStatus ? "success" : "danger"}
+                        label={openStatus ? "Aberta" : "Fechada"}
+                      />
+                    )}
+                  </View>
+                )}
+                {q.data.ubs.phone && (
+                  <View style={styles.hours}>
+                    <Icon name="phone" size={14} color={colors.textMuted} />
+                    <Text style={styles.hoursText}>{q.data.ubs.phone}</Text>
                   </View>
                 )}
               </View>
@@ -65,11 +119,11 @@ export default function UBSDetail() {
 
         <View style={styles.sectionHeader}>
           <Text style={styles.section}>Estoque disponível</Text>
-          <Badge tone="brand" label={`${stock.length} itens`} />
+          <Badge tone="brand" label={`${inStock.length} itens`} />
         </View>
 
         <FlatList
-          data={stock}
+          data={inStock}
           keyExtractor={(s) => s.productId}
           scrollEnabled={false}
           contentContainerStyle={{ gap: spacing.sm }}
@@ -86,7 +140,7 @@ export default function UBSDetail() {
             const active = item.productId === selected;
             return (
               <Card
-                onPress={() => setSelected(item.productId)}
+                onPress={() => selectProduct(item.productId)}
                 style={[
                   styles.stockCard,
                   active && { borderColor: colors.brand, borderWidth: 2, backgroundColor: colors.brandSoft },
@@ -105,12 +159,86 @@ export default function UBSDetail() {
             );
           }}
         />
+
+        {outOfStock.length > 0 && (
+          <>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.section}>Sem estoque</Text>
+              <Badge tone="neutral" label={`${outOfStock.length}`} />
+            </View>
+            <Text style={styles.outHint}>Toque no sino para ser avisado quando chegar.</Text>
+            {outOfStock.map((item: UBSStockItem) => {
+              const watched = watchedIds.has(item.productId);
+              return (
+                <Card key={item.productId} style={styles.stockCard}>
+                  <View style={styles.stockRow}>
+                    <View style={[styles.iconBubble, { backgroundColor: colors.surfaceAlt }]}>
+                      <Icon name="pill" size={18} color={colors.textMuted} />
+                    </View>
+                    <Text style={[styles.stockName, { color: colors.textMuted }]} numberOfLines={1}>
+                      {item.productName}
+                    </Text>
+                    <Pressable
+                      onPress={() =>
+                        toggleWatch.mutate({
+                          pid: item.productId,
+                          action: watched ? "remove" : "add",
+                        })
+                      }
+                      disabled={toggleWatch.isPending}
+                      style={({ pressed }) => [
+                        styles.bellBtn,
+                        watched && styles.bellBtnActive,
+                        pressed && { opacity: 0.7 },
+                      ]}
+                    >
+                      <Icon
+                        name={watched ? "bell" : "bell-off"}
+                        size={16}
+                        color={watched ? "#fff" : colors.brand}
+                      />
+                    </Pressable>
+                  </View>
+                </Card>
+              );
+            })}
+          </>
+        )}
       </View>
 
       {selectedItem && (
         <View style={styles.footer}>
+          <View style={styles.qtyRow}>
+            <Text style={styles.qtyLabel}>Quantidade</Text>
+            <View style={styles.stepper}>
+              <Pressable
+                onPress={() => changeQty(-1)}
+                disabled={quantity <= 1}
+                style={({ pressed }) => [
+                  styles.stepBtn,
+                  quantity <= 1 && { opacity: 0.4 },
+                  pressed && { opacity: 0.6 },
+                ]}
+              >
+                <Text style={styles.stepText}>−</Text>
+              </Pressable>
+              <Text style={styles.qtyValue}>{quantity}</Text>
+              <Pressable
+                onPress={() => changeQty(1)}
+                disabled={quantity >= maxQty}
+                style={({ pressed }) => [
+                  styles.stepBtn,
+                  quantity >= maxQty && { opacity: 0.4 },
+                  pressed && { opacity: 0.6 },
+                ]}
+              >
+                <Text style={styles.stepText}>+</Text>
+              </Pressable>
+            </View>
+            <Text style={styles.qtyMax}>máx {maxQty}</Text>
+          </View>
           <Button
-            title={reserve.isPending ? "Reservando…" : `Reservar ${selectedItem.productName}`}
+            title={reserve.isPending ? "Reservando…" : `Reservar ${quantity}x ${selectedItem.productName}`}
             onPress={() => reserve.mutate()}
             loading={reserve.isPending}
             size="lg"
@@ -124,7 +252,7 @@ export default function UBSDetail() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: 120 },
+  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: 180 },
   loader: { paddingVertical: spacing.xl, alignItems: "center" },
   header: { padding: spacing.lg },
   headerRow: { flexDirection: "row", gap: spacing.md, alignItems: "flex-start" },
@@ -146,7 +274,7 @@ const styles = StyleSheet.create({
   },
   title: { ...typography.h1, color: colors.text },
   sub: { ...typography.small, color: colors.textMuted, marginTop: 2 },
-  hours: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 },
+  hours: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6, flexWrap: "wrap" },
   hoursText: { ...typography.small, color: colors.textMuted },
   sectionHeader: {
     flexDirection: "row",
@@ -155,6 +283,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
   },
   section: { ...typography.h2, color: colors.text },
+  outHint: { ...typography.small, color: colors.textMuted, marginBottom: 4 },
   stockCard: { padding: spacing.md },
   stockRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   stockName: { ...typography.bodyBold, color: colors.text, flex: 1 },
@@ -167,6 +296,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   qtyText: { color: "#fff", ...typography.small, fontWeight: "700" },
+  bellBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.brandSoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  bellBtnActive: { backgroundColor: colors.brand },
   footer: {
     position: "absolute",
     left: 0,
@@ -176,5 +314,34 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
+    gap: spacing.sm,
   },
+  qtyRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+  },
+  qtyLabel: { ...typography.small, color: colors.textMuted, flex: 1 },
+  stepper: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: colors.surface,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    paddingHorizontal: 4,
+    paddingVertical: 2,
+  },
+  stepBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.brandSoft,
+  },
+  stepText: { ...typography.h2, color: colors.brand, lineHeight: 22 },
+  qtyValue: { ...typography.bodyBold, color: colors.text, minWidth: 24, textAlign: "center" },
+  qtyMax: { ...typography.tiny, color: colors.textSubtle },
 });

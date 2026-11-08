@@ -2,6 +2,7 @@ import * as Notifications from "expo-notifications";
 import * as Device from "expo-device";
 import { Platform } from "react-native";
 import { portalApi } from "@/features/portal/api";
+import { auth } from "@/lib/auth";
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -34,8 +35,21 @@ export async function registerPushToken(): Promise<string | null> {
   const { data: token } = await Notifications.getExpoPushTokenAsync();
   try {
     await portalApi.subscribePush({ token, platform: Platform.OS === "ios" ? "IOS" : "ANDROID" });
+    await auth.setPushToken(token);
   } catch {
     // best-effort
   }
   return token;
+}
+
+export async function unsubscribePushToken(): Promise<void> {
+  const token = await auth.getPushToken();
+  if (!token) return;
+  try {
+    await portalApi.unsubscribePush({ token });
+  } catch {
+    // best-effort
+  } finally {
+    await auth.clearPushToken();
+  }
 }

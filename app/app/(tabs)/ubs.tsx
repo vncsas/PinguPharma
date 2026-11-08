@@ -20,6 +20,8 @@ import { colors, radius, shadow, spacing, typography } from "@/components/theme"
 import { portalApi } from "@/features/portal/api";
 
 const FALLBACK_COORDS = { lat: -23.5505, lon: -46.6333 };
+const RADIUS_OPTIONS = [10, 50, 200, 500] as const;
+type RadiusOption = (typeof RADIUS_OPTIONS)[number];
 
 export default function NearbyUBS() {
   const { productId } = useLocalSearchParams<{ productId?: string }>();
@@ -28,6 +30,8 @@ export default function NearbyUBS() {
   const [permError, setPermError] = useState<string | null>(null);
   const [canAskAgain, setCanAskAgain] = useState(true);
   const [loadingLoc, setLoadingLoc] = useState(true);
+  const [radiusKm, setRadiusKm] = useState<RadiusOption>(50);
+  const [onlyInStock, setOnlyInStock] = useState(!!productId);
   const mapRef = useRef<MapView | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
 
@@ -87,8 +91,15 @@ export default function NearbyUBS() {
   }, []);
 
   const nearby = useQuery({
-    queryKey: ["nearbyUBS", coords?.lat, coords?.lon, productId],
-    queryFn: () => portalApi.nearbyUBS({ lat: coords!.lat, lon: coords!.lon, productId }),
+    queryKey: ["nearbyUBS", coords?.lat, coords?.lon, productId, radiusKm, onlyInStock],
+    queryFn: () =>
+      portalApi.nearbyUBS({
+        lat: coords!.lat,
+        lon: coords!.lon,
+        productId,
+        radiusKm,
+        onlyInStock: productId ? onlyInStock : undefined,
+      }),
     enabled: !!coords,
   });
 
@@ -137,8 +148,41 @@ export default function NearbyUBS() {
         <Text style={styles.eyebrow}>Rede pública</Text>
         <Text style={styles.title}>UBS próximas</Text>
         <Text style={styles.subtitle}>
-          {items.length} unidades · raio 200 km{productId ? " · filtrado" : ""}
+          {items.length} unidade{items.length === 1 ? "" : "s"} · raio {radiusKm} km
+          {productId ? (onlyInStock ? " · só com estoque" : " · filtrado") : ""}
         </Text>
+
+        <View style={styles.radiusRow}>
+          {RADIUS_OPTIONS.map((r) => (
+            <Pressable
+              key={r}
+              onPress={() => setRadiusKm(r)}
+              style={({ pressed }) => [
+                styles.radiusChip,
+                radiusKm === r && styles.radiusChipActive,
+                pressed && { opacity: 0.75 },
+              ]}
+            >
+              <Text style={[styles.radiusText, radiusKm === r && styles.radiusTextActive]}>
+                {r}km
+              </Text>
+            </Pressable>
+          ))}
+          {productId && (
+            <Pressable
+              onPress={() => setOnlyInStock((v) => !v)}
+              style={({ pressed }) => [
+                styles.radiusChip,
+                onlyInStock && styles.radiusChipActive,
+                pressed && { opacity: 0.75 },
+              ]}
+            >
+              <Text style={[styles.radiusText, onlyInStock && styles.radiusTextActive]}>
+                Com estoque
+              </Text>
+            </Pressable>
+          )}
+        </View>
       </View>
 
       {usingFallback && (
@@ -199,6 +243,44 @@ export default function NearbyUBS() {
               <Icon name="pin" size={18} color={colors.brand} />
             </Pressable>
           </>
+        )}
+
+        {coords && !nearby.isLoading && items.length === 0 && (
+          <View style={styles.emptyOverlay}>
+            <View style={styles.emptyCard}>
+              <View style={styles.emptyIcon}>
+                <Icon name="pin" size={22} color={colors.brand} />
+              </View>
+              <Text style={styles.emptyTitle}>Nenhuma UBS no raio de {radiusKm} km</Text>
+              <Text style={styles.emptySub}>
+                {onlyInStock
+                  ? "Tente desmarcar o filtro de estoque ou aumentar o raio."
+                  : "Aumente o raio ou tente outra região."}
+              </Text>
+              <View style={styles.emptyActions}>
+                {radiusKm < 500 && (
+                  <Button
+                    title={`Aumentar p/ ${
+                      RADIUS_OPTIONS[RADIUS_OPTIONS.indexOf(radiusKm) + 1] ?? 500
+                    } km`}
+                    onPress={() =>
+                      setRadiusKm(
+                        RADIUS_OPTIONS[RADIUS_OPTIONS.indexOf(radiusKm) + 1] ?? 500,
+                      )
+                    }
+                    variant="secondary"
+                  />
+                )}
+                {onlyInStock && (
+                  <Button
+                    title="Mostrar todas"
+                    onPress={() => setOnlyInStock(false)}
+                    variant="secondary"
+                  />
+                )}
+              </View>
+            </View>
+          </View>
         )}
 
         {items.length > 0 && (
@@ -376,4 +458,55 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   cardBtnText: { color: "#fff", fontSize: 12, fontWeight: "600" },
+
+  radiusRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: spacing.sm,
+  },
+  radiusChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  radiusChipActive: { backgroundColor: colors.brand, borderColor: colors.brand },
+  radiusText: { ...typography.small, fontWeight: "600", color: colors.textSoft },
+  radiusTextActive: { color: "#fff" },
+
+  emptyOverlay: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    padding: spacing.lg,
+  },
+  emptyCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.xl,
+    padding: spacing.lg,
+    gap: 8,
+    alignItems: "center",
+    ...shadow.pop,
+  },
+  emptyIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: colors.brandSoft,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 4,
+  },
+  emptyTitle: { ...typography.h2, color: colors.text, textAlign: "center" },
+  emptySub: {
+    ...typography.small,
+    color: colors.textMuted,
+    textAlign: "center",
+    marginBottom: 6,
+  },
+  emptyActions: { flexDirection: "row", gap: 8, flexWrap: "wrap", justifyContent: "center" },
 });

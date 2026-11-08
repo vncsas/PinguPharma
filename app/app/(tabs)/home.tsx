@@ -9,7 +9,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Screen } from "@/components/Screen";
-import { Card, EmptyState, Icon, Input } from "@/components/ui";
+import { Badge, Card, EmptyState, Icon, Input } from "@/components/ui";
 import type { IconName } from "@/components/ui";
 import { colors, radius, spacing, typography } from "@/components/theme";
 import { portalApi } from "@/features/portal/api";
@@ -49,8 +49,12 @@ export default function Home() {
   });
 
   const firstName = me.data?.name?.split(" ")[0] ?? "cidadão";
-  const pending = (myReservations.data ?? []).filter((r) => r.status === "PENDING").length;
-  const fulfilled = (myReservations.data ?? []).filter((r) => r.status === "FULFILLED").length;
+  const allReservations = myReservations.data ?? [];
+  const pending = allReservations.filter((r) => r.status === "PENDING").length;
+  const fulfilled = allReservations.filter((r) => r.status === "FULFILLED").length;
+  const lastActive = allReservations
+    .filter((r) => r.status === "PENDING")
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
 
   const searching = debounced.trim().length >= 2;
 
@@ -75,6 +79,40 @@ export default function Home() {
         <SearchResults loading={search.isLoading} items={search.data ?? []} />
       ) : (
         <>
+          {lastActive && (
+            <Pressable
+              onPress={() =>
+                router.push({ pathname: "/reservations/[id]", params: { id: lastActive.id } })
+              }
+              style={({ pressed }) => [styles.activeCard, pressed && { opacity: 0.9 }]}
+            >
+              <View style={styles.activeTop}>
+                <Badge tone="warn" label="Reserva ativa" />
+                <Text style={styles.activeCode}>#{lastActive.code}</Text>
+              </View>
+              <Text style={styles.activeProduct} numberOfLines={1}>
+                {lastActive.product?.name ?? "Produto"}
+              </Text>
+              <Text style={styles.activeUbs} numberOfLines={1}>
+                <Icon name="pin" size={12} color="#fff" /> {lastActive.ubs?.name ?? "UBS"}
+              </Text>
+              <View style={styles.activeFooter}>
+                <Text style={styles.activeExp}>
+                  Expira {new Date(lastActive.expiresAt).toLocaleString("pt-BR", {
+                    day: "2-digit",
+                    month: "short",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </Text>
+                <View style={styles.activeCta}>
+                  <Text style={styles.activeCtaText}>Ver QR</Text>
+                  <Icon name="arrow-right" size={12} color="#fff" />
+                </View>
+              </View>
+            </Pressable>
+          )}
+
           <SectionHeader title="Resumo" subtitle="Seu status atual" />
           <View style={styles.statsRow}>
             <StatCell label="Reservas pendentes" value={pending} />
@@ -281,6 +319,36 @@ const styles = StyleSheet.create({
   chipText: { fontSize: 13, fontWeight: "500", color: colors.textSoft },
 
   loader: { paddingVertical: spacing.xl, alignItems: "center" },
+
+  activeCard: {
+    marginTop: spacing.lg,
+    backgroundColor: colors.brand,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    gap: 6,
+  },
+  activeTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  activeCode: { color: "#fff", ...typography.small, fontWeight: "700", letterSpacing: 1.5 },
+  activeProduct: { color: "#fff", fontSize: 18, fontWeight: "700", marginTop: 4 },
+  activeUbs: { color: "rgba(255,255,255,0.85)", ...typography.small, marginTop: 2 },
+  activeFooter: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 10,
+  },
+  activeExp: { color: "rgba(255,255,255,0.75)", ...typography.tiny },
+  activeCta: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "rgba(255,255,255,0.18)",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+  },
+  activeCtaText: { color: "#fff", fontSize: 12, fontWeight: "600" },
+
   resultRow: {
     flexDirection: "row",
     alignItems: "center",

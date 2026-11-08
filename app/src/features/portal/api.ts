@@ -41,14 +41,22 @@ export const portalApi = {
     return r.items ?? [];
   },
 
-  async nearbyUBS(input: { lat: number; lon: number; productId?: string; radiusKm?: number }) {
+  async nearbyUBS(input: {
+    lat: number;
+    lon: number;
+    productId?: string;
+    radiusKm?: number;
+    onlyInStock?: boolean;
+    limit?: number;
+  }) {
     const r = await api<{ items: UBS[] }>("/portal/ubs/nearby", {
       query: {
         latitude: input.lat,
         longitude: input.lon,
         productId: input.productId,
-        radiusKm: input.radiusKm ?? 200,
-        limit: 50,
+        radiusKm: input.radiusKm ?? 50,
+        onlyInStock: input.onlyInStock,
+        limit: input.limit ?? 50,
       },
     });
     return r.items ?? [];

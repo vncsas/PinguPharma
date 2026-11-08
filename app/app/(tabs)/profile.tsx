@@ -54,6 +54,12 @@ export default function Profile() {
         text: "Sair",
         style: "destructive",
         onPress: async () => {
+          try {
+            const mod = await import("@/lib/push");
+            await mod.unsubscribePushToken();
+          } catch {
+            // best-effort
+          }
           await auth.clear();
           router.replace("/(auth)/login");
         },

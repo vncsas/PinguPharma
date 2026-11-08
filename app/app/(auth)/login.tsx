@@ -32,6 +32,9 @@ export default function Login() {
     try {
       const res = await portalApi.login({ cpf: digits, password });
       await auth.setToken(res.token);
+      import("@/lib/push")
+        .then((m) => m.registerPushToken().catch(() => null))
+        .catch(() => null);
       router.replace("/(tabs)/home");
     } catch (err: any) {
       setError(err?.message ?? "Credenciais inválidas.");

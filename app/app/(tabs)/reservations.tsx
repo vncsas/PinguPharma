@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   FlatList,
   Pressable,
+  RefreshControl,
   StyleSheet,
   Text,
   View,
@@ -41,27 +42,37 @@ function formatDate(iso: string) {
 
 export default function Reservations() {
   const [filter, setFilter] = useState<Filter>("ALL");
-  const q = useQuery({
+
+  const allQ = useQuery({
     queryKey: ["my-reservations"],
     queryFn: () => portalApi.listReservations(),
   });
 
-  const items = useMemo(() => {
-    const list = q.data ?? [];
-    if (filter === "ALL") return list;
-    return list.filter((r) => r.status === filter);
-  }, [q.data, filter]);
+  const filteredQ = useQuery({
+    queryKey: ["my-reservations", filter],
+    queryFn: () => portalApi.listReservations(filter === "ALL" ? undefined : filter),
+    enabled: filter !== "ALL",
+  });
+
+  const items = filter === "ALL" ? allQ.data ?? [] : filteredQ.data ?? [];
+  const isLoading = filter === "ALL" ? allQ.isLoading : filteredQ.isLoading;
+  const isRefetching = filter === "ALL" ? allQ.isRefetching : filteredQ.isRefetching;
 
   const stats = useMemo(() => {
-    const list = q.data ?? [];
+    const list = allQ.data ?? [];
     return {
       pending: list.filter((r) => r.status === "PENDING").length,
       fulfilled: list.filter((r) => r.status === "FULFILLED").length,
       total: list.length,
     };
-  }, [q.data]);
+  }, [allQ.data]);
 
-  const hasAny = (q.data ?? []).length > 0;
+  const hasAny = (allQ.data ?? []).length > 0;
+
+  async function onRefresh() {
+    await allQ.refetch();
+    if (filter !== "ALL") await filteredQ.refetch();
+  }
 
   return (
     <Screen title="Minhas reservas" subtitle="Acompanhe suas retiradas em UBS." scroll>
@@ -96,10 +107,13 @@ export default function Reservations() {
       <FlatList
         data={items}
         keyExtractor={(r) => r.id}
-        scrollEnabled={false}
-        contentContainerStyle={{ paddingTop: spacing.md, gap: spacing.sm }}
+        scrollEnabled={true}
+        contentContainerStyle={{ paddingTop: spacing.md, gap: spacing.sm, paddingBottom: spacing.xl }}
+        refreshControl={
+          <RefreshControl refreshing={isRefetching} onRefresh={onRefresh} tintColor={colors.brand} />
+        }
         ListEmptyComponent={
-          q.isLoading ? (
+          isLoading ? (
             <View style={styles.loader}>
               <ActivityIndicator color={colors.brand} />
             </View>
