@@ -13,6 +13,9 @@ import AuditPage from "@/pages/Audit";
 import ReportsPage from "@/pages/Reports";
 import StockEntryPage from "@/pages/StockEntry";
 import CustomersPage from "@/pages/Customers";
+import CitizensPage from "@/pages/Citizens";
+import UBSPage from "@/pages/UBS";
+import ReservationsPage from "@/pages/Reservations";
 import { ForgotPasswordPage, ResetPasswordPage } from "@/pages/ForgotPassword";
 import { Sidebar } from "@/design-system/components/Sidebar";
 
@@ -60,6 +63,9 @@ export function AppRoutes() {
       <Route path="/relatorios" element={<Protected><ReportsPage /></Protected>} />
       <Route path="/usuarios" element={<Protected><UsersPage /></Protected>} />
       <Route path="/auditoria" element={<Protected><AuditPage /></Protected>} />
+      <Route path="/cidadaos" element={<Protected><CitizensPage /></Protected>} />
+      <Route path="/ubs" element={<Protected><UBSPage /></Protected>} />
+      <Route path="/reservas" element={<Protected><ReservationsPage /></Protected>} />
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

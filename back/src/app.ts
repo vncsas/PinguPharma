@@ -17,6 +17,10 @@ import { reportsRoutes } from "./interfaces/http/routes/reports.routes.js";
 import { batchesRoutes } from "./interfaces/http/routes/batches.routes.js";
 import { passwordResetRoutes } from "./interfaces/http/routes/password-reset.routes.js";
 import { alertsRoutes } from "./interfaces/http/routes/alerts.routes.js";
+import { portalRoutes } from "./interfaces/http/routes/portal.routes.js";
+import { reservationsRoutes } from "./interfaces/http/routes/reservations.routes.js";
+import { pushRoutes } from "./interfaces/http/routes/push.routes.js";
+import { adminUBSRoutes } from "./interfaces/http/routes/admin-ubs.routes.js";
 import { logger } from "./shared/logger.js";
 
 export async function buildApp() {
@@ -44,7 +48,25 @@ export async function buildApp() {
     await batchesRoutes(scoped, container);
     await passwordResetRoutes(scoped, container);
     await alertsRoutes(scoped, container);
+    await portalRoutes(scoped, container);
+    await reservationsRoutes(scoped, container);
+    await pushRoutes(scoped, container);
+    await adminUBSRoutes(scoped, container);
   }, { prefix: "/api/v1" });
+
+  // Job leve: expira reservas antigas a cada 10 minutos
+  const intervalMs = 10 * 60 * 1000;
+  const expireJob = setInterval(async () => {
+    try {
+      const count = await container.useCases.expireOldReservations.execute();
+      if (count > 0) app.log.info({ count }, "Reservas expiradas");
+    } catch (err) {
+      app.log.error({ err }, "Falha ao expirar reservas");
+    }
+  }, intervalMs);
+  app.addHook("onClose", async () => {
+    clearInterval(expireJob);
+  });
 
   return app;
 }

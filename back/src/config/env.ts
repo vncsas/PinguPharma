@@ -9,8 +9,11 @@ const schema = z.object({
   JWT_SECRET: z.string().min(32),
   JWT_ACCESS_TTL: z.string().default("15m"),
   JWT_REFRESH_TTL: z.string().default("7d"),
+  CITIZEN_JWT_SECRET: z.string().min(32),
+  CITIZEN_JWT_ACCESS_TTL: z.string().default("30d"),
   CORS_ORIGIN: z.string().default("http://localhost:5173"),
   TWOFA_ISSUER: z.string().default("PinguPharma"),
+  RESERVATION_TTL_HOURS: z.coerce.number().default(24),
 });
 
 const parsed = schema.safeParse(process.env);

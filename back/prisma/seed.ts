@@ -10,8 +10,11 @@ if (!SEED_PASSWORD || SEED_PASSWORD.length < 8) {
   process.exit(1);
 }
 
+const CITIZEN_SEED_PASSWORD = process.env.SEED_CITIZEN_PASSWORD ?? SEED_PASSWORD;
+
 async function main() {
   const passwordHash = await bcrypt.hash(SEED_PASSWORD as string, 12);
+  const citizenHash = await bcrypt.hash(CITIZEN_SEED_PASSWORD as string, 12);
 
   const admin = await prisma.user.upsert({
     where: { email: "admin@pingupharma.dev" },
@@ -50,34 +53,160 @@ async function main() {
   });
 
   const products = [
-    { name: "Dipirona 500mg", sku: "DIP-500", price: 6.5, minStockAlert: 20 },
-    { name: "Paracetamol 750mg", sku: "PAR-750", price: 8.9, minStockAlert: 15 },
-    { name: "Amoxicilina 500mg", sku: "AMX-500", price: 24.9, minStockAlert: 10 },
-    { name: "Ibuprofeno 400mg", sku: "IBU-400", price: 12.75, minStockAlert: 12 },
-    { name: "Omeprazol 20mg", sku: "OME-20", price: 18.4, minStockAlert: 10 },
-    { name: "Losartana 50mg", sku: "LOS-50", price: 14.2, minStockAlert: 15 },
+    { name: "Dipirona 500mg", genericName: "Dipirona sódica", sku: "DIP-500", price: 6.5, minStockAlert: 20 },
+    { name: "Paracetamol 750mg", genericName: "Paracetamol", sku: "PAR-750", price: 8.9, minStockAlert: 15 },
+    { name: "Amoxicilina 500mg", genericName: "Amoxicilina", sku: "AMX-500", price: 24.9, minStockAlert: 10 },
+    { name: "Ibuprofeno 400mg", genericName: "Ibuprofeno", sku: "IBU-400", price: 12.75, minStockAlert: 12 },
+    { name: "Omeprazol 20mg", genericName: "Omeprazol", sku: "OME-20", price: 18.4, minStockAlert: 10 },
+    { name: "Losartana 50mg", genericName: "Losartana potássica", sku: "LOS-50", price: 14.2, minStockAlert: 15 },
+    { name: "Metformina 850mg", genericName: "Cloridrato de metformina", sku: "MET-850", price: 9.9, minStockAlert: 15 },
+    { name: "Sinvastatina 20mg", genericName: "Sinvastatina", sku: "SIN-20", price: 11.5, minStockAlert: 10 },
   ];
 
+  const productRecords: { id: string; sku: string }[] = [];
   for (const p of products) {
     const prod = await prisma.product.upsert({
       where: { sku: p.sku },
-      update: {},
+      update: { genericName: p.genericName },
       create: { ...p },
     });
-    const in90 = new Date();
-    in90.setDate(in90.getDate() + 90);
-    await prisma.batch.create({
-      data: {
-        productId: prod.id,
-        lotNumber: `L${Date.now().toString().slice(-6)}`,
-        quantity: 40,
-        costPrice: Number(p.price) * 0.6,
-        expiresAt: in90,
-      },
+    productRecords.push({ id: prod.id, sku: prod.sku });
+    const existingBatch = await prisma.batch.findFirst({ where: { productId: prod.id } });
+    if (!existingBatch) {
+      const in90 = new Date();
+      in90.setDate(in90.getDate() + 90);
+      await prisma.batch.create({
+        data: {
+          productId: prod.id,
+          lotNumber: `L${Date.now().toString().slice(-6)}`,
+          quantity: 40,
+          costPrice: Number(p.price) * 0.6,
+          expiresAt: in90,
+        },
+      });
+    }
+  }
+
+  // ---------- UBS ----------
+  const ubsList = [
+    {
+      id: "ubs-centro",
+      name: "UBS Centro",
+      address: "Rua das Flores, 100",
+      city: "São Paulo",
+      state: "SP",
+      zip: "01001-000",
+      latitude: -23.5505,
+      longitude: -46.6333,
+      phone: "(11) 3000-1000",
+      openingHours: '{"seg-sex":"07:00-17:00","sab":"08:00-12:00"}',
+    },
+    {
+      id: "ubs-vila-mariana",
+      name: "UBS Vila Mariana",
+      address: "Av. Domingos de Morais, 2500",
+      city: "São Paulo",
+      state: "SP",
+      zip: "04036-100",
+      latitude: -23.5875,
+      longitude: -46.6343,
+      phone: "(11) 3000-2000",
+      openingHours: '{"seg-sex":"07:00-19:00"}',
+    },
+    {
+      id: "ubs-pinheiros",
+      name: "UBS Pinheiros",
+      address: "Rua Cardeal Arcoverde, 950",
+      city: "São Paulo",
+      state: "SP",
+      zip: "05407-002",
+      latitude: -23.5629,
+      longitude: -46.6825,
+      phone: "(11) 3000-3000",
+      openingHours: '{"seg-sex":"07:00-17:00"}',
+    },
+    {
+      id: "ubs-tatuape",
+      name: "UBS Tatuapé",
+      address: "Rua Vilela, 700",
+      city: "São Paulo",
+      state: "SP",
+      zip: "03314-000",
+      latitude: -23.5406,
+      longitude: -46.5762,
+      phone: "(11) 3000-4000",
+      openingHours: '{"seg-sex":"07:00-17:00"}',
+    },
+    {
+      id: "ubs-santo-amaro",
+      name: "UBS Santo Amaro",
+      address: "Av. Adolfo Pinheiro, 1500",
+      city: "São Paulo",
+      state: "SP",
+      zip: "04734-002",
+      latitude: -23.6511,
+      longitude: -46.7005,
+      phone: "(11) 3000-5000",
+      openingHours: '{"seg-sex":"07:00-19:00","sab":"08:00-12:00"}',
+    },
+    {
+      id: "ubs-osasco",
+      name: "UBS Osasco Centro",
+      address: "Rua Antônio Agu, 300",
+      city: "Osasco",
+      state: "SP",
+      zip: "06010-010",
+      latitude: -23.5325,
+      longitude: -46.7916,
+      phone: "(11) 3000-6000",
+      openingHours: '{"seg-sex":"07:00-17:00"}',
+    },
+  ];
+
+  for (const ubs of ubsList) {
+    await prisma.uBS.upsert({
+      where: { id: ubs.id },
+      update: {},
+      create: ubs,
     });
   }
 
-  console.log(`Seed ready. Admin id: ${admin.id}. Senha lida de SEED_ADMIN_PASSWORD.`);
+  // Estoque: distribui quantidades diferentes entre UBS
+  const stockPlan: Record<string, Record<string, number>> = {
+    "ubs-centro":       { "DIP-500": 120, "PAR-750": 80,  "AMX-500": 30,  "IBU-400": 60,  "OME-20": 25, "LOS-50": 40, "MET-850": 55, "SIN-20": 20 },
+    "ubs-vila-mariana": { "DIP-500": 90,  "PAR-750": 15,  "AMX-500": 0,   "IBU-400": 45,  "OME-20": 30, "LOS-50": 60, "MET-850": 40, "SIN-20": 35 },
+    "ubs-pinheiros":    { "DIP-500": 45,  "PAR-750": 100, "AMX-500": 20,  "IBU-400": 0,   "OME-20": 40, "LOS-50": 25, "MET-850": 10, "SIN-20": 50 },
+    "ubs-tatuape":      { "DIP-500": 70,  "PAR-750": 60,  "AMX-500": 40,  "IBU-400": 30,  "OME-20": 0,  "LOS-50": 55, "MET-850": 65, "SIN-20": 15 },
+    "ubs-santo-amaro":  { "DIP-500": 30,  "PAR-750": 45,  "AMX-500": 10,  "IBU-400": 25,  "OME-20": 55, "LOS-50": 0,  "MET-850": 30, "SIN-20": 40 },
+    "ubs-osasco":       { "DIP-500": 60,  "PAR-750": 25,  "AMX-500": 50,  "IBU-400": 35,  "OME-20": 20, "LOS-50": 30, "MET-850": 0,  "SIN-20": 25 },
+  };
+
+  for (const [ubsId, sku2qty] of Object.entries(stockPlan)) {
+    for (const [sku, qty] of Object.entries(sku2qty)) {
+      const prod = productRecords.find((p) => p.sku === sku);
+      if (!prod) continue;
+      await prisma.uBSStock.upsert({
+        where: { ubsId_productId: { ubsId, productId: prod.id } },
+        update: { quantity: qty },
+        create: { ubsId, productId: prod.id, quantity: qty },
+      });
+    }
+  }
+
+  // ---------- Cidadão demo ----------
+  await prisma.citizen.upsert({
+    where: { cpf: "00000000000" },
+    update: {},
+    create: {
+      name: "Cidadão Demo",
+      cpf: "00000000000",
+      email: "cidadao@teste.dev",
+      phone: "(11) 99999-0000",
+      passwordHash: citizenHash,
+    },
+  });
+
+  console.log(`Seed OK. Admin id: ${admin.id}. UBS: ${ubsList.length}. Produtos: ${products.length}. Cidadão demo: cidadao@teste.dev`);
 }
 
 main()

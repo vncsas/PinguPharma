@@ -13,6 +13,9 @@ import {
   Bell,
   Boxes,
   UserSquare2,
+  Building2,
+  ClipboardList,
+  HeartPulse,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
@@ -25,6 +28,9 @@ const NAV = [
   { to: "/vendas", label: "Vendas", icon: History, roles: ["ADMIN", "MANAGER"] },
   { to: "/clientes", label: "Clientes", icon: UserSquare2, roles: ["ADMIN", "MANAGER"] },
   { to: "/relatorios", label: "Relatórios", icon: BarChart3, roles: ["ADMIN", "MANAGER"] },
+  { to: "/ubs", label: "UBS", icon: Building2, roles: ["ADMIN", "MANAGER"] },
+  { to: "/reservas", label: "Reservas", icon: ClipboardList, roles: ["ADMIN", "MANAGER"] },
+  { to: "/cidadaos", label: "Cidadãos", icon: HeartPulse, roles: ["ADMIN", "MANAGER"] },
   { to: "/usuarios", label: "Usuários", icon: Users, roles: ["ADMIN"] },
   { to: "/auditoria", label: "Auditoria", icon: ShieldAlert, roles: ["ADMIN"] },
 ] as const;
