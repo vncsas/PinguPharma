@@ -7,7 +7,7 @@ import { Input } from "@/design-system/ui/Input";
 import { Table, TableShell, Td, Th, Tr } from "@/design-system/ui/Table";
 import { Skeleton } from "@/design-system/ui/Skeleton";
 import { portalApi, type ReservationView } from "@/features/portal/api";
-import { CheckCircle2, Clock, Search, X } from "lucide-react";
+import { CheckCircle2, Clock, Search } from "lucide-react";
 
 const STATUS_TABS = [
   { key: "PENDING", label: "Pendentes" },
@@ -72,7 +72,7 @@ export default function ReservationsPage() {
         title="Reservas de medicamentos"
         tabs={STATUS_TABS.map((t) => ({ key: t.key, label: t.label }))}
         activeTab={tab}
-        onTabChange={(k) => setTab(k as any)}
+        onTabChange={(k: string) => setTab(k as typeof tab)}
       />
 
       <Card>
@@ -83,7 +83,7 @@ export default function ReservationsPage() {
               <Input
                 placeholder="Código da reserva (ex: A2B3C4D5)"
                 value={code}
-                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCode(e.target.value.toUpperCase())}
                 leadingIcon={<Search className="size-4" />}
               />
               <Button

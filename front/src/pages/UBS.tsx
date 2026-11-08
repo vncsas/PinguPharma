@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Topbar } from "@/design-system/layout/Topbar";
-import { Card } from "@/design-system/ui/GlassCard";
 import { Button } from "@/design-system/ui/Button";
 import { Field, Input, Label } from "@/design-system/ui/Input";
 import { Table, TableShell, Td, Th, Tr } from "@/design-system/ui/Table";
