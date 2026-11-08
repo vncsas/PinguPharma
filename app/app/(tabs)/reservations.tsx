@@ -74,8 +74,10 @@ export default function Reservations() {
     if (filter !== "ALL") await filteredQ.refetch();
   }
 
-  return (
-    <Screen title="Minhas reservas" subtitle="Acompanhe suas retiradas em UBS." scroll>
+  const Header = (
+    <View>
+      <Text style={styles.screenTitle}>Minhas reservas</Text>
+      <Text style={styles.screenSubtitle}>Acompanhe suas retiradas em UBS.</Text>
       {hasAny && (
         <View style={styles.statsRow}>
           <StatMini icon="clock" label="Pendentes" value={stats.pending} />
@@ -83,7 +85,6 @@ export default function Reservations() {
           <StatMini icon="clipboard" label="Total" value={stats.total} />
         </View>
       )}
-
       {hasAny && (
         <View style={styles.filterRow}>
           {FILTERS.map((f) => (
@@ -103,12 +104,22 @@ export default function Reservations() {
           ))}
         </View>
       )}
+    </View>
+  );
 
+  return (
+    <Screen padded={false}>
       <FlatList
         data={items}
         keyExtractor={(r) => r.id}
-        scrollEnabled={true}
-        contentContainerStyle={{ paddingTop: spacing.md, gap: spacing.sm, paddingBottom: spacing.xl }}
+        contentContainerStyle={{
+          paddingHorizontal: spacing.lg,
+          paddingTop: spacing.lg,
+          paddingBottom: spacing.xl,
+          gap: spacing.sm,
+        }}
+        ListHeaderComponent={Header}
+        ListHeaderComponentStyle={{ marginBottom: spacing.md }}
         refreshControl={
           <RefreshControl refreshing={isRefetching} onRefresh={onRefresh} tintColor={colors.brand} />
         }
@@ -205,6 +216,8 @@ function StatMini({
 }
 
 const styles = StyleSheet.create({
+  screenTitle: { ...typography.display, color: colors.text },
+  screenSubtitle: { ...typography.body, color: colors.textMuted, marginTop: 4, marginBottom: spacing.lg },
   statsRow: { flexDirection: "row", gap: spacing.sm, marginBottom: spacing.md },
   statCard: {
     flex: 1,
