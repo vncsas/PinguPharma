@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Linking, Modal, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import * as Brightness from "expo-brightness";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import QRCode from "react-native-qrcode-svg";
 import { Screen } from "@/components/Screen";
@@ -329,6 +329,15 @@ export default function ReservationDetail() {
         </Card>
 
         <View style={styles.actions}>
+          {canCancel && (
+            <Button
+              title="Ver fila virtual"
+              variant="brand"
+              onPress={() => router.push({ pathname: "/queue/[id]", params: { id: r.id } })}
+              fullWidth
+              leading={<Icon name="clipboard" color="#fff" />}
+            />
+          )}
           {canCancel && (
             <Button
               title="Ativar lembrete 2h antes"

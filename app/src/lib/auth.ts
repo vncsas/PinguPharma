@@ -4,10 +4,22 @@ const TOKEN_KEY = "citizen.jwt";
 const PUSH_KEY = "citizen.pushToken";
 const PREFS_KEY = "citizen.prefs";
 
+export type ActiveMed = {
+  id: string;
+  name: string;
+  dose: string;
+  timesPerDay: number;
+  startDate: string;
+  endDate?: string | null;
+  notes?: string;
+  notificationIds?: string[];
+};
+
 export type Prefs = {
   defaultRadiusKm?: 10 | 50 | 200 | 500 | 1000;
   favoriteUbsIds?: string[];
   recentSearches?: string[];
+  activeMeds?: ActiveMed[];
 };
 
 export const prefs = {

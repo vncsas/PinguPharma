@@ -126,18 +126,19 @@ export default function NearbyUBS() {
   const items = nearby.data ?? [];
 
   useEffect(() => {
-    if (nearby.isSuccess && items.length === 0 && !autoExpanded) {
+    if (nearby.isSuccess && items.length === 0) {
       const idx = RADIUS_OPTIONS.indexOf(radiusKm);
       const next = RADIUS_OPTIONS[idx + 1];
       if (next) {
         setRadiusKm(next);
         setAutoExpanded(true);
+        prefs.set({ defaultRadiusKm: next }).catch(() => null);
       }
     }
     if (items.length > 0 && autoExpanded) {
       setAutoExpanded(false);
     }
-  }, [nearby.isSuccess, items.length, radiusKm, autoExpanded]);
+  }, [nearby.isSuccess, items.length]);
 
   const region = useMemo(() => {
     if (!coords) return undefined;
@@ -291,6 +292,9 @@ export default function NearbyUBS() {
                   ? "Tente desmarcar o filtro de estoque ou aumentar o raio."
                   : "Aumente o raio ou tente outra região."}
               </Text>
+              <Text style={styles.emptyDebug}>
+                {usingFallback ? "📍 fallback" : "📍 GPS"} {coords?.lat.toFixed(4)}, {coords?.lon.toFixed(4)}
+              </Text>
               <View style={styles.emptyActions}>
                 {radiusKm < 1000 && (
                   <Button
@@ -312,7 +316,6 @@ export default function NearbyUBS() {
                     variant="secondary"
                   />
                 )}
-                <Button title="Centralizar em SP" onPress={centerOnSP} variant="secondary" />
               </View>
             </View>
           </View>
@@ -541,6 +544,13 @@ const styles = StyleSheet.create({
     ...typography.small,
     color: colors.textMuted,
     textAlign: "center",
+    marginBottom: 6,
+  },
+  emptyDebug: {
+    ...typography.tiny,
+    color: colors.textSubtle,
+    textAlign: "center",
+    fontFamily: "monospace",
     marginBottom: 6,
   },
   emptyActions: { flexDirection: "row", gap: 8, flexWrap: "wrap", justifyContent: "center" },

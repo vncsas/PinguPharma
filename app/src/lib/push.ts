@@ -81,6 +81,46 @@ export async function scheduleReservationReminder(
   }
 }
 
+export async function scheduleDailyDoses(
+  medName: string,
+  medId: string,
+  timesPerDay: number,
+): Promise<string[]> {
+  try {
+    const perm = await Notifications.getPermissionsAsync();
+    let status = perm.status;
+    if (status !== "granted") {
+      const req = await Notifications.requestPermissionsAsync();
+      status = req.status;
+    }
+    if (status !== "granted") return [];
+
+    const ids: string[] = [];
+    const interval = Math.floor(24 / timesPerDay);
+    for (let i = 0; i < timesPerDay; i++) {
+      const hour = 8 + i * interval;
+      const trigger: Notifications.CalendarTriggerInput = {
+        type: Notifications.SchedulableTriggerInputTypes.CALENDAR,
+        hour: Math.min(23, hour),
+        minute: 0,
+        repeats: true,
+      };
+      const sid = await Notifications.scheduleNotificationAsync({
+        content: {
+          title: "Hora do remédio",
+          body: `${medName} — tome agora`,
+          data: { medId },
+        },
+        trigger,
+      });
+      ids.push(sid);
+    }
+    return ids;
+  } catch {
+    return [];
+  }
+}
+
 export async function cancelReminder(scheduledId: string): Promise<void> {
   try {
     await Notifications.cancelScheduledNotificationAsync(scheduledId);

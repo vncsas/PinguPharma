@@ -137,13 +137,13 @@ export default function Profile() {
             />
           </Card>
 
-          <SectionHeader title="Navegação" subtitle="Áreas do app" />
+          <SectionHeader title="Saúde" subtitle="Seu tratamento e lembretes" />
           <Card padded={false}>
             <MenuRow
-              icon="clipboard"
-              label="Histórico de reservas"
-              sub="Retiradas, canceladas e expiradas"
-              onPress={() => router.push("/history")}
+              icon="pill"
+              label="Meus remédios"
+              sub="Lista + alarmes nos horários"
+              onPress={() => router.push("/meds")}
             />
             <Divider />
             <MenuRow
@@ -158,6 +158,16 @@ export default function Profile() {
               label="Catálogo de medicamentos"
               sub="Buscar e explorar"
               onPress={() => router.push("/catalog")}
+            />
+          </Card>
+
+          <SectionHeader title="Reservas" subtitle="Histórico e atalhos" />
+          <Card padded={false}>
+            <MenuRow
+              icon="clipboard"
+              label="Histórico de reservas"
+              sub="Retiradas, canceladas e expiradas"
+              onPress={() => router.push("/history")}
             />
           </Card>
 
