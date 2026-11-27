@@ -21,6 +21,7 @@ import { portalRoutes } from "./interfaces/http/routes/portal.routes.js";
 import { reservationsRoutes } from "./interfaces/http/routes/reservations.routes.js";
 import { pushRoutes } from "./interfaces/http/routes/push.routes.js";
 import { adminUBSRoutes } from "./interfaces/http/routes/admin-ubs.routes.js";
+import { vitinStubsRoutes } from "./interfaces/http/routes/vitin-stubs.routes.js";
 import { logger } from "./shared/logger.js";
 
 export async function buildApp() {
@@ -52,6 +53,7 @@ export async function buildApp() {
     await reservationsRoutes(scoped, container);
     await pushRoutes(scoped, container);
     await adminUBSRoutes(scoped, container);
+    await vitinStubsRoutes(scoped, container);
   }, { prefix: "/api/v1" });
 
   // Job leve: expira reservas antigas a cada 10 minutos

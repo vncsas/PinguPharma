@@ -96,12 +96,13 @@ export async function scheduleDailyDoses(
     if (status !== "granted") return [];
 
     const ids: string[] = [];
-    const interval = Math.floor(24 / timesPerDay);
-    for (let i = 0; i < timesPerDay; i++) {
-      const hour = 8 + i * interval;
+    const interval = Math.floor(24 / Math.max(1, timesPerDay));
+    const hours = new Set<number>();
+    for (let i = 0; i < timesPerDay; i++) hours.add((8 + i * interval) % 24);
+    for (const hour of [...hours].sort((a, b) => a - b)) {
       const trigger: Notifications.CalendarTriggerInput = {
         type: Notifications.SchedulableTriggerInputTypes.CALENDAR,
-        hour: Math.min(23, hour),
+        hour,
         minute: 0,
         repeats: true,
       };
@@ -118,6 +119,76 @@ export async function scheduleDailyDoses(
     return ids;
   } catch {
     return [];
+  }
+}
+
+/**
+ * Agenda notif "sua vez está chegando" X min antes da estimativa de ser chamado.
+ * ETA = posição na fila * minutos médios por atendimento.
+ * Notif dispara `noticeMinBefore` antes do ETA. Se ETA <= noticeMin, agenda em 10s.
+ */
+export async function scheduleQueueApproachingReminder(
+  reservationId: string,
+  code: string,
+  ubsName: string,
+  queuePosition: number,
+  opts: { avgMinutesPerCall?: number; noticeMinutesBefore?: number } = {},
+): Promise<string | null> {
+  try {
+    const perm = await Notifications.getPermissionsAsync();
+    let status = perm.status;
+    if (status !== "granted") {
+      const req = await Notifications.requestPermissionsAsync();
+      status = req.status;
+    }
+    if (status !== "granted") return null;
+
+    const avg = opts.avgMinutesPerCall ?? 5;
+    const notice = opts.noticeMinutesBefore ?? 15;
+    const etaMinutes = queuePosition * avg;
+    const fireInMinutes = Math.max(0.17, etaMinutes - notice);
+    const fireAt = new Date(Date.now() + fireInMinutes * 60 * 1000);
+
+    const trigger: Notifications.DateTriggerInput = {
+      type: Notifications.SchedulableTriggerInputTypes.DATE,
+      date: fireAt,
+    };
+
+    const sid = await Notifications.scheduleNotificationAsync({
+      content: {
+        title: "Sua vez está chegando",
+        body: `Faltam poucas pessoas na ${ubsName}. Vá até o posto. Reserva ${code}.`,
+        data: { reservationId, kind: "queue-approaching" },
+      },
+      trigger,
+    });
+    return sid;
+  } catch {
+    return null;
+  }
+}
+
+export async function fireTestLocalNotification(): Promise<string | null> {
+  try {
+    const perm = await Notifications.getPermissionsAsync();
+    let status = perm.status;
+    if (status !== "granted") {
+      const req = await Notifications.requestPermissionsAsync();
+      status = req.status;
+    }
+    if (status !== "granted") return null;
+    return await Notifications.scheduleNotificationAsync({
+      content: {
+        title: "Notificações funcionando",
+        body: "Você vai receber lembretes de retirada e fila por aqui.",
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+        seconds: 2,
+      } as Notifications.TimeIntervalTriggerInput,
+    });
+  } catch {
+    return null;
   }
 }
 

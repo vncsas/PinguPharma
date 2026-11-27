@@ -255,3 +255,207 @@ model PushToken {
   @@index([citizenId])
   @@map("push_tokens")
 }
+
+// ============================================================
+// ERP Interno (staff): unidades, pacientes, receitas, dispensações,
+// transferências, movimentações, fornecedores, notificações.
+// ============================================================
+
+// UnitType: UBS | UPA | CENTRAL | HOSPITAL | OTHER
+model Unit {
+  id         String          @id @default(cuid())
+  name       String
+  cnes       String?
+  type       String          @default("UBS")
+  address    String?
+  active     Boolean         @default(true)
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  dispensations  Dispensation[]
+  prescriptions  Prescription[]
+  transfersFrom  Transfer[]      @relation("TransferFrom")
+  transfersTo    Transfer[]      @relation("TransferTo")
+  movements      StockMovement[]
+
+  @@index([active])
+  @@map("units")
+}
+
+model Patient {
+  id         String          @id @default(cuid())
+  name       String
+  cpf        String?         @unique
+  cns        String?         @unique
+  birthDate  DateTime?
+  phone      String?
+  email      String?
+  address    String?
+  notes      String?
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  dispensations Dispensation[]
+  prescriptions Prescription[]
+
+  @@index([name])
+  @@map("patients")
+}
+
+// SupplierType: BIDDING | DONATION | MUNICIPAL_CENTRAL | OTHER
+model Supplier {
+  id         String   @id @default(cuid())
+  name       String
+  cnpj       String?  @unique
+  type       String   @default("BIDDING")
+  contact    String?
+  phone      String?
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@map("suppliers")
+}
+
+// PrescriptionStatus: VALID | PARTIAL | DISPENSED | EXPIRED | CANCELED
+model Prescription {
+  id              String       @id @default(cuid())
+  number          String       @unique
+  patientId       String
+  unitId          String?
+  prescriberName  String
+  prescriberDoc   String?      // CRM/CRO/COREN
+  issuedAt        DateTime
+  expiresAt       DateTime
+  status          String       @default("VALID")
+  notes           String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  patient         Patient      @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  unit            Unit?        @relation(fields: [unitId], references: [id])
+  dispensations   Dispensation[]
+
+  @@index([patientId])
+  @@index([status])
+  @@map("prescriptions")
+}
+
+// DispensationStatus: COMPLETED | CANCELED
+model Dispensation {
+  id              String             @id @default(cuid())
+  patientId       String?
+  patientName     String             @default("Paciente não identificado")
+  unitId          String?
+  userId          String?            // atendente (sem FK porque User.sales não conflita)
+  userName        String
+  prescriptionId  String?
+  status          String             @default("COMPLETED")
+  notes           String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  patient         Patient?           @relation(fields: [patientId], references: [id])
+  unit            Unit?              @relation(fields: [unitId], references: [id])
+  prescription    Prescription?      @relation(fields: [prescriptionId], references: [id])
+  items           DispensationItem[]
+
+  @@index([status])
+  @@index([createdAt])
+  @@map("dispensations")
+}
+
+model DispensationItem {
+  id             String        @id @default(cuid())
+  dispensationId String
+  productId      String
+  productName    String
+  productSku     String
+  batchId        String?
+  batchLot       String?
+  quantity       Int
+
+  dispensation   Dispensation  @relation(fields: [dispensationId], references: [id], onDelete: Cascade)
+
+  @@index([dispensationId])
+  @@map("dispensation_items")
+}
+
+// TransferStatus: REQUESTED | SENT | RECEIVED | REJECTED | CANCELED
+model Transfer {
+  id         String        @id @default(cuid())
+  fromUnitId String
+  toUnitId   String
+  status     String        @default("REQUESTED")
+  notes      String?
+  requestedAt DateTime     @default(now())
+  sentAt     DateTime?
+  receivedAt DateTime?
+  rejectedAt DateTime?
+  canceledAt DateTime?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  fromUnit   Unit          @relation("TransferFrom", fields: [fromUnitId], references: [id])
+  toUnit     Unit          @relation("TransferTo", fields: [toUnitId], references: [id])
+  items      TransferItem[]
+
+  @@index([status])
+  @@map("transfers")
+}
+
+model TransferItem {
+  id          String   @id @default(cuid())
+  transferId  String
+  productId   String
+  productName String
+  quantity    Int
+
+  transfer    Transfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+
+  @@index([transferId])
+  @@map("transfer_items")
+}
+
+// StockMovementType: ENTRY_PURCHASE | ENTRY_DONATION | ENTRY_TRANSFER | DISPENSATION | LOSS_EXPIRED | LOSS_DAMAGE | ADJUSTMENT | TRANSFER_OUT
+model StockMovement {
+  id          String   @id @default(cuid())
+  type        String
+  productId   String
+  productName String
+  unitId      String?
+  unitName    String?
+  userName    String?
+  quantity    Int      // positivo = entrada, negativo = saída
+  reason      String?
+  batchLot    String?
+  createdAt   DateTime @default(now())
+
+  unit        Unit?    @relation(fields: [unitId], references: [id])
+
+  @@index([type])
+  @@index([createdAt])
+  @@map("stock_movements")
+}
+
+// NotificationType: LOW_STOCK | EXPIRING_SOON | STOCK_CRITICAL | TRANSFER_PENDING | TRANSFER_UPDATE | SECURITY | SYSTEM
+model Notification {
+  id         String    @id @default(cuid())
+  type       String
+  title      String
+  body       String
+  createdAt  DateTime  @default(now())
+  readAt     DateTime?
+
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+model NotificationPreference {
+  id    String  @id @default(cuid())
+  type  String  @unique
+  email Boolean @default(true)
+  push  Boolean @default(true)
+
+  @@map("notification_preferences")
+}

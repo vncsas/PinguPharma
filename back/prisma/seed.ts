@@ -210,7 +210,168 @@ async function main() {
     },
   });
 
-  console.log(`Seed OK. Admin id: ${admin.id}. UBS: ${ubsList.length}. Produtos: ${products.length}. Cidadão demo: cidadao@teste.dev`);
+  // ---------- ERP interno: Unit, Patient, Supplier, Prescription, Dispensation, Transfer, StockMovement, Notification ----------
+  const units = [
+    { id: "unit-001", name: "USF Palmital", cnes: "2078123", type: "UBS", address: "Av. República, 1800 - Palmital, Marília/SP" },
+    { id: "unit-002", name: "USF Vila Barros", cnes: "2078456", type: "UBS", address: "R. Amando de Oliveira Rocha Filho, 10 - Marília/SP" },
+    { id: "unit-003", name: "UPA Zona Norte Santa Antonieta", cnes: "7654321", type: "UPA", address: "R. João Caliman, 110 - Parque das Nações" },
+    { id: "unit-004", name: "USF Castelo Branco", cnes: "2078789", type: "UBS", address: "Rua Oriente - Castelo Branco, Marília/SP" },
+    { id: "unit-005", name: "USF Aniz Badra / Leonel Brizola", cnes: "2079012", type: "UBS", address: "R. Urias Avelino de Morães, Marília/SP" },
+    { id: "unit-006", name: "UBS Nova Marília Dr. Idreno Cavallari", cnes: "2079345", type: "UBS", address: "Av. Mem de Sá, 360 - Jardim Conquista" },
+    { id: "unit-007", name: "UPA Sul Marília", cnes: "7654987", type: "UPA", address: "R. Antônio Pereira da Silva, 288 - Monte Castelo" },
+    { id: "unit-008", name: "Farmácia Central de Marília", cnes: "9999001", type: "CENTRAL", address: "Av. Brigadeiro Eduardo Gomes, 1500 - Centro" },
+  ];
+  for (const u of units) {
+    await prisma.unit.upsert({ where: { id: u.id }, update: u, create: u });
+  }
+
+  const patients = [
+    { id: "pat-001", name: "Maria Silva Santos", cpf: "12345678901", cns: "700123456789012", phone: "(14) 98123-4567", birthDate: new Date("1965-03-14") },
+    { id: "pat-002", name: "João Pereira Lima", cpf: "23456789012", cns: "700234567890123", phone: "(14) 98234-5678", birthDate: new Date("1978-07-22") },
+    { id: "pat-003", name: "Ana Carolina Souza", cpf: "34567890123", cns: "700345678901234", phone: "(14) 98345-6789", birthDate: new Date("1992-11-05") },
+    { id: "pat-004", name: "Carlos Eduardo Nunes", cpf: "45678901234", cns: "700456789012345", phone: "(14) 98456-7890", birthDate: new Date("1955-01-30") },
+    { id: "pat-005", name: "Beatriz Rodrigues", cpf: "56789012345", cns: "700567890123456", phone: "(14) 98567-8901", birthDate: new Date("1988-09-18") },
+    { id: "pat-006", name: "Pedro Henrique Alves", cpf: "67890123456", cns: "700678901234567", phone: "(14) 98678-9012", birthDate: new Date("1972-04-11") },
+    { id: "pat-007", name: "Fernanda Oliveira", cpf: "78901234567", cns: "700789012345678", phone: "(14) 98789-0123", birthDate: new Date("1995-12-25") },
+    { id: "pat-008", name: "Rafael Mendes Costa", cpf: "89012345678", cns: "700890123456789", phone: "(14) 98890-1234", birthDate: new Date("1983-06-07") },
+    { id: "pat-009", name: "Juliana Barbosa", cpf: "90123456789", cns: "700901234567890", phone: "(14) 98901-2345", birthDate: new Date("1969-02-19") },
+    { id: "pat-010", name: "Marcos Ribeiro Dias", cpf: "01234567890", cns: "700012345678901", phone: "(14) 99012-3456", birthDate: new Date("1990-08-03") },
+    { id: "pat-011", name: "Patricia Lopes", cpf: "12323434510", cns: "700112233445566", phone: "(14) 99123-4567", birthDate: new Date("1975-05-14") },
+    { id: "pat-012", name: "Roberto Carvalho", cpf: "23434545611", cns: "700223344556677", phone: "(14) 99234-5678", birthDate: new Date("1963-10-28") },
+    { id: "pat-013", name: "Sandra Araujo", cpf: "34545656712", cns: "700334455667788", phone: "(14) 99345-6789", birthDate: new Date("1981-03-06") },
+    { id: "pat-014", name: "Lucas Fernandes", cpf: "45656767813", cns: "700445566778899", phone: "(14) 99456-7890", birthDate: new Date("1998-07-21") },
+    { id: "pat-015", name: "Isabela Rocha", cpf: "56767878914", cns: "700556677889900", phone: "(14) 99567-8901", birthDate: new Date("1986-01-09") },
+  ];
+  for (const p of patients) {
+    await prisma.patient.upsert({ where: { id: p.id }, update: p, create: p });
+  }
+
+  const suppliers = [
+    { id: "sup-001", name: "Laboratório EMS S/A", cnpj: "08345678000190", type: "BIDDING", contact: "comercial@ems.com.br", phone: "(19) 3881-1200" },
+    { id: "sup-002", name: "Medley Farmacêutica", cnpj: "10588595000101", type: "BIDDING", contact: "contato@medley.com.br", phone: "(11) 4169-0000" },
+    { id: "sup-003", name: "Eurofarma Laboratórios", cnpj: "61190096000192", type: "BIDDING", contact: "sac@eurofarma.com.br", phone: "(11) 5090-9500" },
+    { id: "sup-004", name: "Central de Abastecimento SP", cnpj: "46395000000139", type: "MUNICIPAL_CENTRAL", contact: "distribuicao@saude.sp.gov.br", phone: "(11) 3066-8000" },
+    { id: "sup-005", name: "Fundação Rotary Marília", cnpj: "52123456000178", type: "DONATION", contact: "doacoes@rotarymarilia.org", phone: "(14) 3422-1000" },
+    { id: "sup-006", name: "Hypera Pharma", cnpj: "02932074000191", type: "BIDDING", contact: "institucional@hypera.com.br", phone: "(11) 3345-5555" },
+    { id: "sup-007", name: "Aché Laboratórios", cnpj: "60659463000191", type: "BIDDING", contact: "sac@ache.com.br", phone: "(11) 4166-3000", active: false },
+  ];
+  for (const s of suppliers) {
+    await prisma.supplier.upsert({ where: { id: s.id }, update: s, create: s });
+  }
+
+  const daysAgo = (n: number) => {
+    const d = new Date();
+    d.setHours(10, 0, 0, 0);
+    d.setDate(d.getDate() - n);
+    return d;
+  };
+  const inDays = (n: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + n);
+    return d;
+  };
+
+  const prescriptions = [
+    { id: "pres-001", number: "RX-2026-000123", patientId: "pat-001", unitId: "unit-001", prescriberName: "Dr. Augusto Carvalho", prescriberDoc: "CRM 123456-SP", issuedAt: daysAgo(2), expiresAt: inDays(28), status: "VALID" },
+    { id: "pres-002", number: "RX-2026-000124", patientId: "pat-002", unitId: "unit-002", prescriberName: "Dra. Fernanda Marques", prescriberDoc: "CRM 234567-SP", issuedAt: daysAgo(3), expiresAt: inDays(27), status: "VALID" },
+    { id: "pres-003", number: "RX-2026-000125", patientId: "pat-003", unitId: "unit-003", prescriberName: "Dr. Roberto Silva", prescriberDoc: "CRM 345678-SP", issuedAt: daysAgo(5), expiresAt: inDays(25), status: "PARTIAL" },
+    { id: "pres-004", number: "RX-2026-000126", patientId: "pat-004", unitId: "unit-004", prescriberName: "Dra. Maria Angela", prescriberDoc: "CRM 456789-SP", issuedAt: daysAgo(10), expiresAt: inDays(20), status: "VALID" },
+    { id: "pres-005", number: "RX-2026-000127", patientId: "pat-005", unitId: "unit-005", prescriberName: "Dr. Augusto Carvalho", prescriberDoc: "CRM 123456-SP", issuedAt: daysAgo(15), expiresAt: inDays(15), status: "DISPENSED" },
+    { id: "pres-006", number: "RX-2026-000128", patientId: "pat-006", unitId: "unit-006", prescriberName: "Dra. Fernanda Marques", prescriberDoc: "CRM 234567-SP", issuedAt: daysAgo(20), expiresAt: inDays(10), status: "VALID" },
+    { id: "pres-007", number: "RX-2026-000129", patientId: "pat-007", unitId: "unit-007", prescriberName: "Dr. Roberto Silva", prescriberDoc: "CRM 345678-SP", issuedAt: daysAgo(35), expiresAt: daysAgo(5), status: "EXPIRED" },
+  ];
+  for (const p of prescriptions) {
+    await prisma.prescription.upsert({ where: { id: p.id }, update: p, create: p });
+  }
+
+  const dispList = [
+    { id: "disp-001", patientId: "pat-001", unitId: "unit-001", userName: "Dr. Carlos Lima", createdAt: daysAgo(0), items: [{ productName: "Dipirona 500mg", productSku: "DIP-500", quantity: 20 }, { productName: "Paracetamol 750mg", productSku: "PAR-750", quantity: 10 }] },
+    { id: "disp-002", patientId: "pat-002", unitId: "unit-002", userName: "Dra. Ana Souza", createdAt: daysAgo(0), items: [{ productName: "Amoxicilina 500mg", productSku: "AMX-500", quantity: 21 }] },
+    { id: "disp-003", patientId: "pat-003", unitId: "unit-003", userName: "Dr. Carlos Lima", createdAt: daysAgo(0), items: [{ productName: "Losartana 50mg", productSku: "LOS-50", quantity: 30 }, { productName: "Omeprazol 20mg", productSku: "OME-20", quantity: 30 }, { productName: "Dipirona 500mg", productSku: "DIP-500", quantity: 10 }] },
+    { id: "disp-004", patientId: "pat-004", unitId: "unit-004", userName: "Farm. Beatriz", createdAt: daysAgo(1), items: [{ productName: "Metformina 500mg", productSku: "MET-500", quantity: 60 }, { productName: "Losartana 50mg", productSku: "LOS-50", quantity: 30 }] },
+    { id: "disp-005", patientId: "pat-005", unitId: "unit-005", userName: "Dra. Ana Souza", createdAt: daysAgo(1), items: [{ productName: "Dipirona 500mg", productSku: "DIP-500", quantity: 20 }] },
+    { id: "disp-006", patientId: "pat-006", unitId: "unit-006", userName: "Farm. Beatriz", createdAt: daysAgo(2), items: [{ productName: "Amoxicilina 500mg", productSku: "AMX-500", quantity: 21 }, { productName: "Paracetamol 750mg", productSku: "PAR-750", quantity: 10 }, { productName: "Omeprazol 20mg", productSku: "OME-20", quantity: 30 }, { productName: "Dipirona 500mg", productSku: "DIP-500", quantity: 20 }] },
+    { id: "disp-007", patientId: "pat-007", unitId: "unit-007", userName: "Dr. Carlos Lima", createdAt: daysAgo(2), items: [{ productName: "Losartana 50mg", productSku: "LOS-50", quantity: 30 }, { productName: "Metformina 500mg", productSku: "MET-500", quantity: 60 }] },
+    { id: "disp-008", patientId: "pat-008", unitId: "unit-001", userName: "Farm. Beatriz", createdAt: daysAgo(3), status: "CANCELED", items: [{ productName: "Dipirona 500mg", productSku: "DIP-500", quantity: 20 }] },
+    { id: "disp-009", patientId: "pat-009", unitId: "unit-002", userName: "Dra. Ana Souza", createdAt: daysAgo(3), items: [{ productName: "Omeprazol 20mg", productSku: "OME-20", quantity: 30 }, { productName: "Losartana 50mg", productSku: "LOS-50", quantity: 30 }, { productName: "Paracetamol 750mg", productSku: "PAR-750", quantity: 10 }] },
+    { id: "disp-010", patientId: "pat-010", unitId: "unit-003", userName: "Dr. Carlos Lima", createdAt: daysAgo(4), items: [{ productName: "Metformina 500mg", productSku: "MET-500", quantity: 60 }, { productName: "Dipirona 500mg", productSku: "DIP-500", quantity: 20 }] },
+    { id: "disp-011", patientId: "pat-011", unitId: "unit-004", userName: "Farm. Beatriz", createdAt: daysAgo(4), items: [{ productName: "Amoxicilina 500mg", productSku: "AMX-500", quantity: 21 }] },
+    { id: "disp-012", patientId: "pat-012", unitId: "unit-005", userName: "Dra. Ana Souza", createdAt: daysAgo(5), items: [{ productName: "Losartana 50mg", productSku: "LOS-50", quantity: 30 }, { productName: "Paracetamol 750mg", productSku: "PAR-750", quantity: 10 }] },
+    { id: "disp-013", patientId: "pat-013", unitId: "unit-006", userName: "Dr. Carlos Lima", createdAt: daysAgo(5), items: [{ productName: "Dipirona 500mg", productSku: "DIP-500", quantity: 20 }, { productName: "Omeprazol 20mg", productSku: "OME-20", quantity: 30 }, { productName: "Metformina 500mg", productSku: "MET-500", quantity: 60 }] },
+    { id: "disp-014", patientId: "pat-014", unitId: "unit-007", userName: "Farm. Beatriz", createdAt: daysAgo(6), items: [{ productName: "Dipirona 500mg", productSku: "DIP-500", quantity: 20 }] },
+    { id: "disp-015", patientId: "pat-015", unitId: "unit-001", userName: "Dra. Ana Souza", createdAt: daysAgo(6), items: [{ productName: "Losartana 50mg", productSku: "LOS-50", quantity: 30 }, { productName: "Amoxicilina 500mg", productSku: "AMX-500", quantity: 21 }] },
+  ];
+  for (const d of dispList) {
+    const patient = patients.find((p) => p.id === d.patientId);
+    await prisma.dispensation.upsert({
+      where: { id: d.id },
+      update: {},
+      create: {
+        id: d.id,
+        patientId: d.patientId,
+        patientName: patient?.name ?? "—",
+        unitId: d.unitId,
+        userName: d.userName,
+        status: (d as any).status ?? "COMPLETED",
+        createdAt: d.createdAt,
+        items: { create: d.items.map((i) => ({ productId: i.productSku, productName: i.productName, productSku: i.productSku, quantity: i.quantity })) },
+      },
+    });
+  }
+
+  const transfers = [
+    { id: "trf-001", fromUnitId: "unit-008", toUnitId: "unit-001", status: "RECEIVED", requestedAt: daysAgo(10), receivedAt: daysAgo(7) },
+    { id: "trf-002", fromUnitId: "unit-008", toUnitId: "unit-002", status: "SENT", requestedAt: daysAgo(4), sentAt: daysAgo(2) },
+    { id: "trf-003", fromUnitId: "unit-005", toUnitId: "unit-003", status: "REQUESTED", requestedAt: daysAgo(1) },
+    { id: "trf-004", fromUnitId: "unit-008", toUnitId: "unit-004", status: "RECEIVED", requestedAt: daysAgo(15), receivedAt: daysAgo(12) },
+    { id: "trf-005", fromUnitId: "unit-006", toUnitId: "unit-007", status: "REJECTED", requestedAt: daysAgo(3), rejectedAt: daysAgo(2) },
+  ];
+  for (const t of transfers) {
+    await prisma.transfer.upsert({
+      where: { id: t.id },
+      update: {},
+      create: {
+        ...t,
+        items: { create: [{ productId: "DIP-500", productName: "Dipirona 500mg", quantity: 100 }, { productId: "PAR-750", productName: "Paracetamol 750mg", quantity: 50 }] },
+      },
+    });
+  }
+
+  const movements = [
+    { type: "ENTRY_PURCHASE", productId: "DIP-500", productName: "Dipirona 500mg", unitId: "unit-001", unitName: "USF Palmital", userName: "Farm. Beatriz", quantity: 500, batchLot: "L2026-010" },
+    { type: "DISPENSATION", productId: "PAR-750", productName: "Paracetamol 750mg", unitId: "unit-002", unitName: "USF Vila Barros", userName: "Dra. Ana Souza", quantity: -20 },
+    { type: "LOSS_EXPIRED", productId: "AMX-500", productName: "Amoxicilina 500mg", unitId: "unit-004", unitName: "USF Castelo Branco", userName: "Farm. Beatriz", quantity: -15, reason: "Lote vencido", batchLot: "L2025-120" },
+    { type: "ENTRY_TRANSFER", productId: "LOS-50", productName: "Losartana 50mg", unitId: "unit-007", unitName: "UPA Sul", userName: "Dr. Carlos Lima", quantity: 100, batchLot: "L2026-045" },
+    { type: "ADJUSTMENT", productId: "OME-20", productName: "Omeprazol 20mg", unitId: "unit-005", unitName: "USF Aniz Badra", userName: "Farm. Beatriz", quantity: -3, reason: "Correção inventário" },
+    { type: "ENTRY_DONATION", productId: "MET-500", productName: "Metformina 500mg", unitId: "unit-001", unitName: "USF Palmital", userName: "Farm. Beatriz", quantity: 200, batchLot: "L2026-050" },
+  ];
+  for (const m of movements) {
+    await prisma.stockMovement.create({ data: m });
+  }
+
+  const notifications = [
+    { type: "LOW_STOCK", title: "Estoque baixo", body: "Dipirona 500mg: 25 unidades na USF Palmital" },
+    { type: "EXPIRING_SOON", title: "Lote próximo de vencer", body: "Lote L2026-045 (Amoxicilina) vence em 18 dias" },
+    { type: "TRANSFER_PENDING", title: "Transferência pendente", body: "Solicitação de 3 itens para USF Vila Barros" },
+    { type: "STOCK_CRITICAL", title: "Estoque crítico", body: "Losartana 50mg: cobertura 4 dias na UPA Sul", readAt: new Date() },
+    { type: "SYSTEM", title: "Backup concluído", body: "Backup diário realizado às 02:00", readAt: new Date() },
+  ];
+  for (const n of notifications) {
+    await prisma.notification.create({ data: n });
+  }
+
+  const prefs = [
+    { type: "LOW_STOCK", email: true, push: true },
+    { type: "EXPIRING_SOON", email: true, push: false },
+    { type: "TRANSFER_PENDING", email: false, push: true },
+    { type: "STOCK_CRITICAL", email: true, push: true },
+    { type: "SYSTEM", email: false, push: false },
+  ];
+  for (const p of prefs) {
+    await prisma.notificationPreference.upsert({ where: { type: p.type }, update: p, create: p });
+  }
+
+  console.log(`Seed OK. Admin id: ${admin.id}. UBS: ${ubsList.length}. Produtos: ${products.length}. Unidades: ${units.length}. Pacientes: ${patients.length}. Dispensações: ${dispList.length}. Cidadão demo: cidadao@teste.dev`);
 }
 
 main()

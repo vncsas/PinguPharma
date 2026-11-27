@@ -27,7 +27,9 @@ function initials(name: string) {
   return (parts[0]?.[0] ?? "").toUpperCase() + (parts[1]?.[0] ?? "").toUpperCase();
 }
 
-const isExpoGo = Constants.appOwnership === "expo";
+const isExpoGo =
+  Constants.executionEnvironment === "storeClient" ||
+  Constants.appOwnership === "expo";
 const appVersion = Constants.expoConfig?.version ?? "0.1.0";
 
 export default function Profile() {
@@ -68,19 +70,22 @@ export default function Profile() {
   }
 
   async function togglePush() {
-    if (isExpoGo) {
-      Alert.alert(
-        "Indisponível em Expo Go",
-        "Notificações push precisam de um build de desenvolvimento (SDK 53+)."
-      );
-      return;
-    }
     try {
       const mod = await import("@/lib/push");
+      if (isExpoGo) {
+        const sid = await mod.fireTestLocalNotification();
+        Alert.alert(
+          sid ? "Notificação local enviada" : "Permissão negada",
+          sid
+            ? "Push remoto só funciona em build nativo. Notificações locais (lembretes, fila chegando) funcionam normalmente."
+            : "Ative notificações nas configurações do app.",
+        );
+        return;
+      }
       const token = await mod.registerPushToken();
       Alert.alert(token ? "Notificações ativadas" : "Permissão negada", token ?? "");
     } catch (e: any) {
-      Alert.alert("Erro", e?.message ?? "Falha ao ativar push");
+      Alert.alert("Erro", e?.message ?? "Falha ao ativar notificações");
     }
   }
 
@@ -134,40 +139,6 @@ export default function Profile() {
               label="Telefone"
               value={me.data.phone ? formatPhone(me.data.phone) : "Não cadastrado"}
               muted={!me.data.phone}
-            />
-          </Card>
-
-          <SectionHeader title="Saúde" subtitle="Seu tratamento e lembretes" />
-          <Card padded={false}>
-            <MenuRow
-              icon="pill"
-              label="Meus remédios"
-              sub="Lista + alarmes nos horários"
-              onPress={() => router.push("/meds")}
-            />
-            <Divider />
-            <MenuRow
-              icon="bell"
-              label="Avisos de reposição"
-              sub={`${stats.watch} medicamento${stats.watch === 1 ? "" : "s"} monitorado${stats.watch === 1 ? "" : "s"}`}
-              onPress={() => router.push("/watchlist")}
-            />
-            <Divider />
-            <MenuRow
-              icon="pill"
-              label="Catálogo de medicamentos"
-              sub="Buscar e explorar"
-              onPress={() => router.push("/catalog")}
-            />
-          </Card>
-
-          <SectionHeader title="Reservas" subtitle="Histórico e atalhos" />
-          <Card padded={false}>
-            <MenuRow
-              icon="clipboard"
-              label="Histórico de reservas"
-              sub="Retiradas, canceladas e expiradas"
-              onPress={() => router.push("/history")}
             />
           </Card>
 

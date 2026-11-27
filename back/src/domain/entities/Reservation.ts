@@ -18,6 +18,8 @@ export interface Reservation {
 export interface ReservationView extends Reservation {
   ubsName: string;
   ubsAddress: string;
+  ubsCity?: string;
+  ubsState?: string;
   productName: string;
   productGenericName: string | null;
   productSku: string;

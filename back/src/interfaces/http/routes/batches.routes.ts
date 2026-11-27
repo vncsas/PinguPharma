@@ -15,7 +15,21 @@ export async function batchesRoutes(app: FastifyInstance, container: Container) 
   app.get("/batches", { preHandler: [authenticate, managerOnly] }, async (req, reply) => {
     const q = listBatchesQuerySchema.parse(req.query);
     const result = await container.useCases.listBatches.execute(q);
-    return reply.send(result);
+    // Enriquece shape pro front novo (unit/supplier/entryType). Valores default
+    // enquanto Batch do schema não tem esses campos.
+    const enriched = {
+      ...result,
+      data: result.data.map((b) => ({
+        ...b,
+        unitId: "",
+        unitName: "—",
+        supplierId: null,
+        supplierName: null,
+        document: null,
+        entryType: "ENTRY_PURCHASE" as const,
+      })),
+    };
+    return reply.send(enriched);
   });
 
   app.post("/batches", { preHandler: [authenticate, managerOnly] }, async (req, reply) => {

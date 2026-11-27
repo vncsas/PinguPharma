@@ -1,13 +1,22 @@
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import * as Location from "expo-location";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Screen } from "@/components/Screen";
 import { Badge, Button, Card, EmptyState, Icon, Input } from "@/components/ui";
 import { colors, radius, spacing, typography } from "@/components/theme";
 import { portalApi } from "@/features/portal/api";
-import type { Product } from "@/features/portal/types";
+
+type WatchItem = {
+  id: string;
+  name: string;
+  genericName: string | null;
+  sku: string;
+  watchedAt: string;
+  availableUbsCount: number;
+  totalUbsCount: number;
+  totalUbsQuantity: number;
+};
 
 function useDebounced<T>(value: T, delay = 350) {
   const [v, setV] = useState(value);
@@ -21,50 +30,54 @@ function useDebounced<T>(value: T, delay = 350) {
 export default function Watchlist() {
   const qc = useQueryClient();
   const [showAdd, setShowAdd] = useState(false);
-  const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(null);
 
-  useEffect(() => {
-    Location.getForegroundPermissionsAsync().then(async (p) => {
-      if (p.status === "granted") {
-        try {
-          const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-          setCoords({ lat: pos.coords.latitude, lon: pos.coords.longitude });
-        } catch {
-          // ignore
-        }
-      }
-    });
-  }, []);
-
-  const list = useQuery({ queryKey: ["watchlist"], queryFn: () => portalApi.listWatchlist() });
-
-  const availability = useQueries({
-    queries: (list.data ?? []).map((p) => ({
-      queryKey: ["nearbyUBS", coords?.lat, coords?.lon, p.id, 50, true],
-      queryFn: () =>
-        portalApi.nearbyUBS({
-          lat: coords!.lat,
-          lon: coords!.lon,
-          productId: p.id,
-          radiusKm: 50,
-          onlyInStock: true,
-        }),
-      enabled: !!coords,
-      staleTime: 60_000,
-    })),
+  const list = useQuery({
+    queryKey: ["watchlist"],
+    queryFn: () => portalApi.listWatchlist() as Promise<WatchItem[]>,
   });
 
   const remove = useMutation({
     mutationFn: (productId: string) => portalApi.removeWatchlist(productId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["watchlist"] }),
-    onError: (e: Error) => Alert.alert("Erro", e?.message),
+    onMutate: async (productId) => {
+      await qc.cancelQueries({ queryKey: ["watchlist"] });
+      const prev = qc.getQueryData<WatchItem[]>(["watchlist"]) ?? [];
+      qc.setQueryData<WatchItem[]>(["watchlist"], prev.filter((p) => p.id !== productId));
+      return { prev };
+    },
+    onError: (e: Error, _vars, ctx) => {
+      if (ctx?.prev) qc.setQueryData(["watchlist"], ctx.prev);
+      Alert.alert("Erro", e?.message ?? "Falha ao remover aviso.");
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["watchlist"] }),
   });
+
+  function confirmRemove(item: WatchItem) {
+    Alert.alert("Remover aviso", `Parar de monitorar ${item.name}?`, [
+      { text: "Cancelar", style: "cancel" },
+      {
+        text: "Remover",
+        style: "destructive",
+        onPress: () => remove.mutate(item.id),
+      },
+    ]);
+  }
+
+  const items = list.data ?? [];
+  const available = items.filter((p) => p.availableUbsCount > 0).length;
 
   return (
     <Screen
       title="Avisos de reposição"
       subtitle="Receba uma notificação quando esses medicamentos voltarem."
     >
+      {items.length > 0 && (
+        <View style={styles.summary}>
+          <Text style={styles.summaryText}>
+            {items.length} monitorado{items.length === 1 ? "" : "s"} · {available} com estoque agora
+          </Text>
+        </View>
+      )}
+
       <View style={{ marginBottom: spacing.sm }}>
         <Button
           title={showAdd ? "Fechar busca" : "Adicionar medicamento"}
@@ -77,13 +90,13 @@ export default function Watchlist() {
 
       {showAdd && (
         <AddPanel
-          watched={new Set((list.data ?? []).map((p) => p.id))}
+          watched={new Set(items.map((p) => p.id))}
           onAdded={() => qc.invalidateQueries({ queryKey: ["watchlist"] })}
         />
       )}
 
       <FlatList
-        data={list.data ?? []}
+        data={items}
         keyExtractor={(p) => p.id}
         contentContainerStyle={{ paddingTop: spacing.md, paddingBottom: spacing.xl, gap: spacing.sm }}
         onRefresh={() => list.refetch()}
@@ -101,38 +114,37 @@ export default function Watchlist() {
             />
           )
         }
-        renderItem={({ item, index }) => {
-          const avail = availability[index];
-          const count = (avail?.data ?? []).length;
+        renderItem={({ item }) => {
+          const hasStock = item.availableUbsCount > 0;
           return (
             <Card style={styles.card}>
-              <View style={styles.iconBubble}>
-                <Icon name="pill" size={18} color={colors.brand} />
+              <View style={[styles.iconBubble, !hasStock && styles.iconBubbleMuted]}>
+                <Icon name="pill" size={18} color={hasStock ? colors.brand : colors.textMuted} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.name}>{item.name}</Text>
                 {item.genericName && <Text style={styles.sub}>{item.genericName}</Text>}
-                {coords && (
-                  <View style={{ marginTop: 6 }}>
-                    {avail?.isLoading ? (
-                      <Text style={styles.availNeutral}>Verificando disponibilidade…</Text>
-                    ) : count > 0 ? (
-                      <Pressable
-                        onPress={() =>
-                          router.push({ pathname: "/(tabs)/ubs", params: { productId: item.id } })
-                        }
-                      >
-                        <Badge tone="success" label={`Disponível em ${count} UBS`} />
-                      </Pressable>
-                    ) : (
-                      <Badge tone="neutral" label="Sem estoque próximo" />
-                    )}
-                  </View>
-                )}
+                <View style={styles.badgeRow}>
+                  {hasStock ? (
+                    <Pressable
+                      onPress={() =>
+                        router.push({ pathname: "/(tabs)/ubs", params: { productId: item.id } })
+                      }
+                    >
+                      <Badge tone="success" label={`${item.availableUbsCount} UBS com estoque`} />
+                    </Pressable>
+                  ) : (
+                    <Badge tone="neutral" label="Sem estoque na rede" />
+                  )}
+                  {hasStock && item.totalUbsQuantity > 0 && (
+                    <Text style={styles.qty}>{item.totalUbsQuantity} unid.</Text>
+                  )}
+                </View>
               </View>
               <Pressable
-                onPress={() => remove.mutate(item.id)}
-                style={({ pressed }) => [styles.removeBtn, pressed && { opacity: 0.7 }]}
+                onPress={() => confirmRemove(item)}
+                hitSlop={8}
+                style={({ pressed }) => [styles.removeBtn, pressed && { opacity: 0.6 }]}
               >
                 <Icon name="trash" size={16} color={colors.danger} />
               </Pressable>
@@ -158,7 +170,7 @@ function AddPanel({
   const search = useQuery({
     queryKey: ["medications", debounced],
     queryFn: () => portalApi.searchMedications(debounced),
-    enabled: debounced.trim().length >= 2,
+    staleTime: 30_000,
   });
 
   const add = useMutation({
@@ -167,10 +179,10 @@ function AddPanel({
       qc.invalidateQueries({ queryKey: ["watchlist"] });
       onAdded();
     },
-    onError: (e: Error) => Alert.alert("Erro", e?.message),
+    onError: (e: Error) => Alert.alert("Erro", e?.message ?? "Falha ao adicionar."),
   });
 
-  const results = useMemo(() => search.data ?? [], [search.data]);
+  const results = useMemo(() => (search.data ?? []).slice(0, 10), [search.data]);
 
   return (
     <Card style={styles.addCard}>
@@ -182,9 +194,7 @@ function AddPanel({
         autoCorrect={false}
         autoCapitalize="none"
       />
-      {debounced.trim().length < 2 ? (
-        <Text style={styles.addHint}>Digite ao menos 2 letras para buscar.</Text>
-      ) : search.isLoading ? (
+      {search.isLoading ? (
         <View style={styles.loader}>
           <ActivityIndicator color={colors.brand} />
         </View>
@@ -192,7 +202,7 @@ function AddPanel({
         <Text style={styles.addHint}>Nenhum resultado.</Text>
       ) : (
         <View style={{ gap: 6, marginTop: 10 }}>
-          {results.slice(0, 6).map((p: Product) => {
+          {results.map((p: any) => {
             const already = watched.has(p.id);
             return (
               <View key={p.id} style={styles.addRow}>
@@ -222,6 +232,14 @@ function AddPanel({
 
 const styles = StyleSheet.create({
   loader: { paddingVertical: spacing.xl, alignItems: "center" },
+  summary: {
+    backgroundColor: colors.brandSoft,
+    padding: spacing.sm,
+    borderRadius: radius.md,
+    marginBottom: spacing.sm,
+    alignItems: "center",
+  },
+  summaryText: { ...typography.small, color: colors.brandDark, fontWeight: "600" },
   card: {
     flexDirection: "row",
     alignItems: "center",
@@ -230,20 +248,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   iconBubble: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: colors.brandSoft,
     alignItems: "center",
     justifyContent: "center",
   },
+  iconBubbleMuted: { backgroundColor: colors.surfaceAlt },
   name: { ...typography.bodyBold, color: colors.text },
   sub: { ...typography.small, color: colors.textMuted, marginTop: 2 },
-  availNeutral: { ...typography.tiny, color: colors.textSubtle },
+  badgeRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 6, flexWrap: "wrap" },
+  qty: { ...typography.tiny, color: colors.textMuted },
   removeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: colors.dangerSoft,
     alignItems: "center",
     justifyContent: "center",

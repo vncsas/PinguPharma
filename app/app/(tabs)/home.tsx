@@ -29,7 +29,13 @@ const SUGGESTIONS = ["Dipirona", "Paracetamol", "Ibuprofeno", "Amoxicilina", "Om
 const QUICK_LINKS: { icon: IconName; label: string; sub: string; to: string }[] = [
   { icon: "pin", label: "UBS próximas", sub: "Encontrar unidades por distância", to: "/(tabs)/ubs" },
   { icon: "clipboard", label: "Minhas reservas", sub: "Códigos e status de retirada", to: "/(tabs)/reservations" },
+  { icon: "clipboard", label: "Histórico", sub: "Retiradas, canceladas e expiradas", to: "/history" },
+];
+
+const HEALTH_LINKS: { icon: IconName; label: string; sub: string; to: string }[] = [
+  { icon: "pill", label: "Meus remédios", sub: "Lista + alarmes nos horários", to: "/meds" },
   { icon: "bell", label: "Avisos de reposição", sub: "Notificação quando chegar estoque", to: "/watchlist" },
+  { icon: "pill", label: "Catálogo de medicamentos", sub: "Buscar e explorar", to: "/catalog" },
 ];
 
 export default function Home() {
@@ -141,6 +147,13 @@ export default function Home() {
           <View style={styles.linksCol}>
             {QUICK_LINKS.map((l, i) => (
               <QuickLinkRow key={l.label} link={l} divider={i < QUICK_LINKS.length - 1} />
+            ))}
+          </View>
+
+          <SectionHeader title="Saúde" subtitle="Seu tratamento e lembretes" />
+          <View style={styles.linksCol}>
+            {HEALTH_LINKS.map((l, i) => (
+              <QuickLinkRow key={l.label} link={l} divider={i < HEALTH_LINKS.length - 1} />
             ))}
           </View>
 

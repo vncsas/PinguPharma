@@ -13,17 +13,12 @@ type Props = {
 };
 
 export function Screen({ children, style, title, subtitle, scroll, padded = true }: Props) {
-  const content = (
-    <>
-      {(title || subtitle) && (
-        <View style={styles.header}>
-          {title && <Text style={styles.title}>{title}</Text>}
-          {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
-        </View>
-      )}
-      {children}
-    </>
-  );
+  const header = (title || subtitle) ? (
+    <View style={[styles.header, !padded && styles.headerPad]}>
+      {title && <Text style={styles.title}>{title}</Text>}
+      {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+    </View>
+  ) : null;
 
   return (
     <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
@@ -33,10 +28,14 @@ export function Screen({ children, style, title, subtitle, scroll, padded = true
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {content}
+          {header}
+          {children}
         </ScrollView>
       ) : (
-        <View style={[styles.flex, padded && styles.inner, style]}>{content}</View>
+        <View style={[styles.flex, padded && styles.inner, style]}>
+          {header}
+          {children}
+        </View>
       )}
     </SafeAreaView>
   );
@@ -47,6 +46,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   inner: { padding: spacing.lg, flexGrow: 1 },
   header: { marginBottom: spacing.lg, gap: 4 },
+  headerPad: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg },
   title: { ...typography.display, color: colors.text },
   subtitle: { ...typography.body, color: colors.textMuted },
 });

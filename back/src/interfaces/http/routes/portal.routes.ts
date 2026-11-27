@@ -42,7 +42,14 @@ export async function portalRoutes(app: FastifyInstance, container: Container) {
     const ubs = await container.repos.ubsRepo.findById(id);
     if (!ubs) return reply.status(404).send({ error: "NOT_FOUND" });
     const stock = await container.repos.ubsRepo.listStock(id);
-    return reply.send({ ubs, stock });
+    return reply.send({
+      ubs,
+      stock: stock.map((s) => ({
+        productId: s.product.id,
+        productName: s.product.name,
+        quantity: s.quantity,
+      })),
+    });
   });
 
   // Autenticado — cidadão

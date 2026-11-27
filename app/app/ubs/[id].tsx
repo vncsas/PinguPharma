@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Screen } from "@/components/Screen";
@@ -70,8 +70,22 @@ export default function UBSDetail() {
   const reserve = useMutation({
     mutationFn: () =>
       portalApi.createReservation({ ubsId: id!, productId: selected!, quantity }),
-    onSuccess: (r) => {
+    onSuccess: async (r) => {
       qc.invalidateQueries({ queryKey: ["my-reservations"] });
+      try {
+        const mod = await import("@/lib/push");
+        let h = 0;
+        for (let i = 0; i < r.id.length; i++) h = (h + r.id.charCodeAt(i)) % 97;
+        const pos = 1 + (h % 7);
+        await mod.scheduleQueueApproachingReminder(
+          r.id,
+          r.code,
+          r.ubs?.name ?? "UBS",
+          pos,
+        );
+      } catch {
+        // best-effort
+      }
       router.replace({ pathname: "/reservations/[id]", params: { id: r.id } });
     },
     onError: (e: Error) => Alert.alert("Falha", e?.message ?? "Erro ao reservar"),
@@ -93,17 +107,9 @@ export default function UBSDetail() {
     setQuantity(1);
   }
 
-  async function openRoute() {
-    if (!q.data?.ubs) return;
-    const { latitude, longitude, name } = q.data.ubs;
-    const label = encodeURIComponent(name);
-    const url =
-      Platform.OS === "ios"
-        ? `maps://?q=${label}&ll=${latitude},${longitude}`
-        : `geo:${latitude},${longitude}?q=${latitude},${longitude}(${label})`;
-    const fallback = `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}`;
-    const ok = await Linking.canOpenURL(url);
-    Linking.openURL(ok ? url : fallback).catch(() => Linking.openURL(fallback));
+  function openRoute() {
+    if (!id) return;
+    router.push({ pathname: "/ubs/rota/[id]", params: { id } });
   }
 
   return (

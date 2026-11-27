@@ -126,6 +126,7 @@ export function buildContainer() {
   );
 
   return {
+    prisma,
     repos: {
       userRepo,
       productRepo,
@@ -169,7 +170,7 @@ export function buildContainer() {
       createProduct: new CreateProductUseCase(productRepo),
       updateProduct: new UpdateProductUseCase(productRepo),
       deleteProduct: new DeleteProductUseCase(productRepo),
-      dashboardMetrics: new GetDashboardMetricsUseCase(saleRepo, productRepo),
+      dashboardMetrics: new GetDashboardMetricsUseCase(prisma, productRepo),
       createSale: new CreateSaleUseCase(saleRepo),
       cancelSale: new CancelSaleUseCase(saleRepo),
       listSales: new ListSalesUseCase(saleRepo),

@@ -35,7 +35,12 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="reservations/[id]" options={{ headerShown: true, title: "Reserva" }} />
           <Stack.Screen name="ubs/[id]" options={{ headerShown: true, title: "UBS" }} />
+          <Stack.Screen name="ubs/rota/[id]" options={{ headerShown: true, title: "Rota" }} />
           <Stack.Screen name="watchlist/index" options={{ headerShown: true, title: "Avisos" }} />
+          <Stack.Screen name="meds/index" options={{ headerShown: true, title: "Meus remédios" }} />
+          <Stack.Screen name="catalog/index" options={{ headerShown: true, title: "Catálogo" }} />
+          <Stack.Screen name="history/index" options={{ headerShown: true, title: "Histórico" }} />
+          <Stack.Screen name="queue/[id]" options={{ headerShown: true, title: "Fila virtual" }} />
         </Stack>
       </QueryClientProvider>
     </SafeAreaProvider>

@@ -1,53 +1,93 @@
-import { useMemo } from "react";
-import { ActivityIndicator, FlatList, StyleSheet, Text, View } from "react-native";
+import { useMemo, useState } from "react";
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Screen } from "@/components/Screen";
 import { Badge, Card, EmptyState, Icon } from "@/components/ui";
 import { colors, radius, spacing, typography } from "@/components/theme";
 import { portalApi } from "@/features/portal/api";
+import type { ReservationStatus } from "@/features/portal/types";
+
+type Filter = "ALL" | ReservationStatus;
+
+const FILTERS: { key: Filter; label: string }[] = [
+  { key: "ALL", label: "Todas" },
+  { key: "PENDING", label: "Pendentes" },
+  { key: "FULFILLED", label: "Retiradas" },
+  { key: "CANCELED", label: "Canceladas" },
+  { key: "EXPIRED", label: "Expiradas" },
+];
 
 function fmt(iso: string) {
   return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
 }
 
 export default function History() {
+  const [filter, setFilter] = useState<Filter>("ALL");
+
   const q = useQuery({
     queryKey: ["my-reservations"],
     queryFn: () => portalApi.listReservations(),
   });
 
-  const items = useMemo(
-    () =>
-      (q.data ?? [])
-        .filter((r) => r.status === "FULFILLED" || r.status === "CANCELED" || r.status === "EXPIRED")
-        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
-    [q.data],
+  const all = q.data ?? [];
+
+  const stats = useMemo(
+    () => ({
+      pending: all.filter((r) => r.status === "PENDING").length,
+      fulfilled: all.filter((r) => r.status === "FULFILLED").length,
+      canceled: all.filter((r) => r.status === "CANCELED").length,
+      expired: all.filter((r) => r.status === "EXPIRED").length,
+      total: all.length,
+    }),
+    [all],
   );
 
-  const stats = useMemo(() => {
-    const list = q.data ?? [];
-    return {
-      fulfilled: list.filter((r) => r.status === "FULFILLED").length,
-      canceled: list.filter((r) => r.status === "CANCELED").length,
-      expired: list.filter((r) => r.status === "EXPIRED").length,
-    };
-  }, [q.data]);
+  const items = useMemo(
+    () =>
+      all
+        .filter((r) => filter === "ALL" || r.status === filter)
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
+    [all, filter],
+  );
 
   return (
-    <Screen title="Histórico" subtitle="Reservas já concluídas, canceladas ou expiradas." padded={false}>
+    <Screen title="Histórico" subtitle="Todas as suas reservas." padded={false}>
       <FlatList
         data={items}
         keyExtractor={(r) => r.id}
         contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xl, gap: spacing.sm }}
         ListHeaderComponent={
-          items.length > 0 ? (
-            <View style={styles.summary}>
-              <StatCell icon="check" label="Retiradas" value={stats.fulfilled} tone="success" />
-              <StatCell icon="x" label="Canceladas" value={stats.canceled} tone="danger" />
-              <StatCell icon="clock" label="Expiradas" value={stats.expired} tone="neutral" />
+          <View style={{ gap: spacing.md, marginBottom: spacing.md }}>
+            {stats.total > 0 && (
+              <View style={styles.summary}>
+                <StatCell icon="clock" label="Pendentes" value={stats.pending} tone="warn" />
+                <StatCell icon="check" label="Retiradas" value={stats.fulfilled} tone="success" />
+                <StatCell icon="x" label="Canceladas" value={stats.canceled} tone="danger" />
+                <StatCell icon="clock" label="Expiradas" value={stats.expired} tone="neutral" />
+              </View>
+            )}
+            <View style={styles.chipRow}>
+              {FILTERS.map((f) => {
+                const active = f.key === filter;
+                return (
+                  <Pressable
+                    key={f.key}
+                    onPress={() => setFilter(f.key)}
+                    style={({ pressed }) => [
+                      styles.chip,
+                      active && styles.chipActive,
+                      pressed && { opacity: 0.8 },
+                    ]}
+                  >
+                    <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                      {f.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
-          ) : null
+          </View>
         }
         ListEmptyComponent={
           q.isLoading ? (
@@ -57,20 +97,32 @@ export default function History() {
           ) : (
             <EmptyState
               icon={<Icon name="clipboard" size={22} color={colors.brand} />}
-              title="Sem histórico"
-              subtitle="Suas reservas finalizadas aparecerão aqui."
+              title={filter === "ALL" ? "Sem reservas" : "Nenhuma nesse status"}
+              subtitle={
+                filter === "ALL"
+                  ? "Suas reservas aparecerão aqui."
+                  : "Tente outro filtro."
+              }
             />
           )
         }
         renderItem={({ item }) => {
           const tone =
-            item.status === "FULFILLED" ? "success" : item.status === "CANCELED" ? "danger" : "neutral";
+            item.status === "FULFILLED"
+              ? "success"
+              : item.status === "CANCELED"
+                ? "danger"
+                : item.status === "PENDING"
+                  ? "warn"
+                  : "neutral";
           const label =
             item.status === "FULFILLED"
               ? "Retirada"
               : item.status === "CANCELED"
                 ? "Cancelada"
-                : "Expirada";
+                : item.status === "PENDING"
+                  ? "Pendente"
+                  : "Expirada";
           return (
             <Card
               onPress={() =>
@@ -111,13 +163,19 @@ function StatCell({
   icon: any;
   label: string;
   value: number;
-  tone: "success" | "danger" | "neutral";
+  tone: "success" | "danger" | "neutral" | "warn";
 }) {
   const bg =
-    tone === "success" ? colors.successSoft : tone === "danger" ? colors.dangerSoft : colors.surfaceAlt;
+    tone === "success"
+      ? colors.successSoft
+      : tone === "danger"
+        ? colors.dangerSoft
+        : tone === "warn"
+          ? colors.warningSoft
+          : colors.surfaceAlt;
   return (
     <View style={[styles.statCell, { backgroundColor: bg }]}>
-      <Icon name={icon} size={18} color={colors.text} />
+      <Icon name={icon} size={16} color={colors.text} />
       <Text style={styles.statValue}>{value}</Text>
       <Text style={styles.statLabel}>{label}</Text>
     </View>
@@ -126,17 +184,29 @@ function StatCell({
 
 const styles = StyleSheet.create({
   loader: { paddingVertical: spacing.xl, alignItems: "center" },
-  summary: { flexDirection: "row", gap: spacing.sm, marginBottom: spacing.md },
+  summary: { flexDirection: "row", gap: spacing.sm },
   statCell: {
     flex: 1,
     borderRadius: radius.lg,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.sm,
-    gap: 4,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: 4,
+    gap: 2,
     alignItems: "center",
   },
-  statValue: { ...typography.h1, color: colors.text },
+  statValue: { ...typography.h2, color: colors.text },
   statLabel: { ...typography.tiny, color: colors.textMuted, textTransform: "uppercase" },
+  chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  chip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  chipActive: { backgroundColor: colors.brand, borderColor: colors.brand },
+  chipText: { ...typography.small, color: colors.textSoft, fontWeight: "600" },
+  chipTextActive: { color: "#fff" },
   row: { flexDirection: "row", gap: spacing.md, alignItems: "center" },
   icon: {
     width: 40,

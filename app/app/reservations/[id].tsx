@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Linking, Modal, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Alert, Dimensions, FlatList, Linking, Modal, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import * as Brightness from "expo-brightness";
 import { router, useLocalSearchParams } from "expo-router";
@@ -11,6 +11,8 @@ import { colors, radius, spacing, typography } from "@/components/theme";
 import { portalApi } from "@/features/portal/api";
 import type { Reservation, ReservationStatus } from "@/features/portal/types";
 import { env } from "@/lib/env";
+
+const SLIDE_WIDTH = Dimensions.get("window").width - spacing.lg * 2;
 
 const statusMap: Record<
   ReservationStatus,
@@ -114,6 +116,21 @@ function useCountdown(targetIso: string | null): { hours: number; minutes: numbe
   return { hours: h, minutes: m, seconds: s, expired: false };
 }
 
+function ExpiryBadge({ targetIso }: { targetIso: string }) {
+  const c = useCountdown(targetIso);
+  if (c.expired) return null;
+  return (
+    <View style={styles.countdownBox}>
+      <Text style={styles.countdownLabel}>Expira em</Text>
+      <Text style={styles.countdownValue}>
+        {String(c.hours).padStart(2, "0")}:
+        {String(c.minutes).padStart(2, "0")}:
+        {String(c.seconds).padStart(2, "0")}
+      </Text>
+    </View>
+  );
+}
+
 export default function ReservationDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const qc = useQueryClient();
@@ -128,6 +145,12 @@ export default function ReservationDetail() {
       const data = query.state.data as Reservation | undefined;
       return data?.status === "PENDING" ? 30_000 : false;
     },
+  });
+
+  const pendingQ = useQuery({
+    queryKey: ["my-reservations", "PENDING"],
+    queryFn: () => portalApi.listReservations("PENDING"),
+    staleTime: 15_000,
   });
 
   const cancel = useMutation({
@@ -175,6 +198,35 @@ export default function ReservationDetail() {
     }
   }
 
+  const current = q.data;
+  const pendingList = pendingQ.data ?? [];
+
+  const slides = useMemo<Reservation[]>(() => {
+    if (!current) return [];
+    if (current.status !== "PENDING") return [current];
+    const others = pendingList.filter((x) => x.id !== current.id);
+    return [current, ...others];
+  }, [current, pendingList]);
+
+  const [activeIndex, setActiveIndex] = useState(0);
+  const flatRef = useRef<FlatList<Reservation> | null>(null);
+  const r = slides[activeIndex] ?? current;
+  const canCancel = r?.status === "PENDING";
+  const countdown = useCountdown(canCancel && r ? r.expiresAt : null);
+  const [showBanner, setShowBanner] = useState(false);
+
+  useEffect(() => {
+    if (!current) return;
+    const justCreated = Date.now() - new Date(current.createdAt).getTime() < 10_000;
+    if (justCreated) setShowBanner(true);
+  }, [current?.id]);
+
+  useEffect(() => {
+    if (!showBanner) return;
+    const t = setTimeout(() => setShowBanner(false), 4000);
+    return () => clearTimeout(t);
+  }, [showBanner]);
+
   if (q.isLoading) {
     return (
       <Screen>
@@ -185,7 +237,7 @@ export default function ReservationDetail() {
     );
   }
 
-  if (!q.data) {
+  if (!r) {
     return (
       <Screen title="Reserva">
         <Text style={styles.notFound}>Reserva não encontrada.</Text>
@@ -193,19 +245,8 @@ export default function ReservationDetail() {
     );
   }
 
-  const r = q.data;
   const s = statusMap[r.status];
-  const canCancel = r.status === "PENDING";
   const timeline = buildTimeline(r);
-  const countdown = useCountdown(canCancel ? r.expiresAt : null);
-  const justCreated = Date.now() - new Date(r.createdAt).getTime() < 10_000;
-  const [showBanner, setShowBanner] = useState(justCreated);
-
-  useEffect(() => {
-    if (!showBanner) return;
-    const t = setTimeout(() => setShowBanner(false), 4000);
-    return () => clearTimeout(t);
-  }, [showBanner]);
 
   return (
     <Screen padded={false}>
@@ -227,42 +268,85 @@ export default function ReservationDetail() {
           </View>
         )}
 
-        <Card style={styles.qrCard}>
-          <Badge tone={s.tone} label={s.label} />
-          {canCancel && !countdown.expired && (
-            <View style={styles.countdownBox}>
-              <Text style={styles.countdownLabel}>Expira em</Text>
-              <Text style={styles.countdownValue}>
-                {String(countdown.hours).padStart(2, "0")}:
-                {String(countdown.minutes).padStart(2, "0")}:
-                {String(countdown.seconds).padStart(2, "0")}
-              </Text>
-            </View>
-          )}
-          <Pressable onPress={() => setQrFullscreen(true)} style={styles.qrFrame}>
-            <QRCode value={r.code} size={180} backgroundColor="#fff" color={colors.text} />
-          </Pressable>
-          <Pressable onPress={() => copyCode(r.code)} style={styles.codePressable}>
-            <Text style={styles.code}>{r.code}</Text>
-            <Text style={styles.hint}>{copied ? "Copiado!" : "Toque para copiar"}</Text>
-          </Pressable>
-          <View style={styles.qrActions}>
-            <Button
-              title="Ampliar QR"
-              variant="secondary"
-              onPress={() => setQrFullscreen(true)}
-              leading={<Icon name="qr" />}
-            />
-            <Button
-              title="Compartilhar"
-              variant="secondary"
-              onPress={() =>
-                shareCode(r.code, r.product?.name ?? "medicamento", r.ubs?.name ?? "UBS")
-              }
-              leading={<Icon name="arrow-right" />}
-            />
+        {slides.length > 1 && (
+          <View style={styles.carouselHeader}>
+            <Text style={styles.carouselTitle}>
+              {activeIndex + 1} de {slides.length} reservas pendentes
+            </Text>
+            <Text style={styles.carouselHint}>Deslize para ver as outras ←→</Text>
           </View>
-        </Card>
+        )}
+
+        <FlatList
+          ref={flatRef}
+          data={slides}
+          keyExtractor={(x) => x.id}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          initialScrollIndex={0}
+          getItemLayout={(_, i) => ({ length: SLIDE_WIDTH, offset: SLIDE_WIDTH * i, index: i })}
+          onMomentumScrollEnd={(e) => {
+            const idx = Math.round(e.nativeEvent.contentOffset.x / SLIDE_WIDTH);
+            if (idx !== activeIndex) setActiveIndex(idx);
+          }}
+          renderItem={({ item }) => {
+            const itemStatus = statusMap[item.status];
+            const itemCountdown = item.status === "PENDING"
+              ? { expiresAt: item.expiresAt }
+              : null;
+            return (
+              <View style={{ width: SLIDE_WIDTH }}>
+                <Card style={styles.qrCard}>
+                  <Badge tone={itemStatus.tone} label={itemStatus.label} />
+                  <Text style={styles.productTitle} numberOfLines={2}>
+                    {item.product?.name ?? "Medicamento"}
+                  </Text>
+                  <Text style={styles.productSub} numberOfLines={1}>
+                    {item.quantity}x · {item.ubs?.name ?? "UBS"}
+                  </Text>
+                  {itemCountdown && (
+                    <ExpiryBadge targetIso={item.expiresAt} />
+                  )}
+                  <Pressable onPress={() => setQrFullscreen(true)} style={styles.qrFrame}>
+                    <QRCode value={item.code} size={180} backgroundColor="#fff" color={colors.text} />
+                  </Pressable>
+                  <Pressable onPress={() => copyCode(item.code)} style={styles.codePressable}>
+                    <Text style={styles.code}>{item.code}</Text>
+                    <Text style={styles.hint}>{copied ? "Copiado!" : "Toque para copiar"}</Text>
+                  </Pressable>
+                  <View style={styles.qrActions}>
+                    <Button
+                      title="Ampliar QR"
+                      variant="secondary"
+                      onPress={() => setQrFullscreen(true)}
+                      leading={<Icon name="qr" />}
+                    />
+                    <Button
+                      title="Compartilhar"
+                      variant="secondary"
+                      onPress={() =>
+                        shareCode(item.code, item.product?.name ?? "medicamento", item.ubs?.name ?? "UBS")
+                      }
+                      leading={<Icon name="arrow-right" />}
+                    />
+                  </View>
+                </Card>
+              </View>
+            );
+          }}
+        />
+
+        {slides.length > 1 && (
+          <View style={styles.dots}>
+            {slides.map((_, i) => (
+              <View
+                key={i}
+                style={[styles.dot, i === activeIndex && styles.dotActive]}
+              />
+            ))}
+          </View>
+        )}
 
         <QrModal
           visible={qrFullscreen}
@@ -466,7 +550,15 @@ const styles = StyleSheet.create({
   loader: { flex: 1, alignItems: "center", justifyContent: "center" },
   notFound: { ...typography.body, color: colors.textMuted, textAlign: "center", marginTop: spacing.xl },
 
-  qrCard: { alignItems: "center", gap: spacing.md, paddingVertical: spacing.xl },
+  qrCard: { alignItems: "center", gap: spacing.md, paddingVertical: spacing.xl, marginHorizontal: 2 },
+  carouselHeader: { alignItems: "center", marginBottom: spacing.sm, gap: 2 },
+  carouselTitle: { ...typography.bodyBold, color: colors.text },
+  carouselHint: { ...typography.tiny, color: colors.textMuted },
+  productTitle: { ...typography.h2, color: colors.text, textAlign: "center", paddingHorizontal: spacing.md },
+  productSub: { ...typography.small, color: colors.textMuted, textAlign: "center" },
+  dots: { flexDirection: "row", justifyContent: "center", gap: 6, marginTop: spacing.sm },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.border },
+  dotActive: { backgroundColor: colors.brand, width: 18 },
   qrFrame: {
     padding: spacing.md,
     borderRadius: radius.md,

@@ -32,6 +32,11 @@ export const portalApi = {
     return r.citizen;
   },
 
+  async listMedications() {
+    const r = await api<{ items: any[] }>("/portal/medications");
+    return r.items ?? [];
+  },
+
   async searchMedications(search?: string) {
     const term = (search ?? "").trim();
     if (term.length < 2) return [];

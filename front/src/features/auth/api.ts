@@ -1,5 +1,4 @@
 import { apiFetch } from "@/lib/api-client";
-import type { AuthUser } from "./types";
 
 export interface TwoFactorSetupPayload {
   status: "SETUP" | "CONFIRMED";
@@ -17,11 +16,15 @@ export const authApi = {
       method: "POST",
       body: JSON.stringify({ confirm: true, code }),
     }),
-  disableTwoFactor: () => apiFetch<{ status: "DISABLED" }>("/auth/2fa", { method: "DELETE" }),
-  updateProfile: (data: { name?: string; email?: string }) =>
-    apiFetch<{ user: AuthUser }>("/auth/me", { method: "PUT", body: JSON.stringify(data) }),
+  disableTwoFactor: (password: string) =>
+    apiFetch<{ status: "DISABLED" }>("/auth/2fa", {
+      method: "DELETE",
+      body: JSON.stringify({ password }),
+    }),
+  updateProfile: (data: { name: string; email: string }) =>
+    apiFetch<{ user: unknown }>("/auth/me", { method: "PUT", body: JSON.stringify(data) }),
   changePassword: (currentPassword: string, newPassword: string) =>
-    apiFetch<void>("/auth/change-password", {
+    apiFetch<{ tokens: { accessToken: string; refreshToken: string; expiresIn: number } }>("/auth/change-password", {
       method: "POST",
       body: JSON.stringify({ currentPassword, newPassword }),
     }),

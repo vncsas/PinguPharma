@@ -36,6 +36,8 @@ function toView(row: WithJoins): ReservationView {
     ...toReservation(row),
     ubsName: row.ubs.name,
     ubsAddress: `${row.ubs.address}, ${row.ubs.city}/${row.ubs.state}`,
+    ubsCity: row.ubs.city,
+    ubsState: row.ubs.state,
     productName: row.product.name,
     productGenericName: row.product.genericName,
     productSku: row.product.sku,

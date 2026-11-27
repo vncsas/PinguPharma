@@ -19,7 +19,7 @@ export const loginCitizenBodySchema = z.object({
 });
 
 export const searchMedicationsQuerySchema = z.object({
-  q: z.string().min(2).max(80),
+  q: z.string().max(80).optional(),
 });
 
 export const nearbyUBSQuerySchema = z.object({

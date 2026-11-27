@@ -13,18 +13,18 @@ export interface MedicationSearchItem {
 export class SearchMedicationsUseCase {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async execute(q: string, limit = 20): Promise<MedicationSearchItem[]> {
-    const term = q.trim();
-    if (term.length < 2) return [];
+  async execute(q: string | undefined, limit = 60): Promise<MedicationSearchItem[]> {
+    const term = (q ?? "").trim();
+    const where: any = { active: true };
+    if (term.length >= 1) {
+      where.OR = [
+        { name: { contains: term } },
+        { genericName: { contains: term } },
+        { sku: { contains: term } },
+      ];
+    }
     const rows = await this.prisma.product.findMany({
-      where: {
-        active: true,
-        OR: [
-          { name: { contains: term } },
-          { genericName: { contains: term } },
-          { sku: { contains: term } },
-        ],
-      },
+      where,
       take: limit,
       orderBy: { name: "asc" },
       include: {
